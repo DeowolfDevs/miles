@@ -149,12 +149,17 @@ def cmd_doctor(_args):
     line(cfg.get("setup_complete"), "Setup finished", "Open Miles and finish the setup page.")
     try:
         b = brains.make()
-        line(True, f"Brain: {b.label}")
+        custom = b.type == "custom"   # [2026-12-18] show where the family's data goes (the address, never the key)
+        line(True, f"Brain: {b.label}" + (f" at {b.base_url}, model {b.model or '(none set)'}" if custom else ""))
         try:
-            out = b.reply([], "Reply with exactly the word READY.")
-            line("READY" in out.upper(), "Brain answers", f"It said: {out[:120]}")
+            if custom:
+                out, tools_ok = b.ping()
+                line(True, f"Test call to {b.base_url} worked" + ("" if tools_ok else " (this model can't use tools)"))
+            else:
+                out = b.reply([], "Reply with exactly the word READY.")
+                line("READY" in out.upper(), "Brain answers", f"It said: {out[:120]}")
         except brains.BrainError as e:
-            line(False, "Brain answers", str(e))
+            line(False, f"Test call to {b.base_url} worked" if custom else "Brain answers", str(e))
     except brains.BrainError as e:
         line(False, "Brain chosen", str(e))
     token = config.secret("telegram_token")

@@ -193,6 +193,7 @@ The setup page groups the choices: **Free** (a Gemini key), **a subscription you
 | **Claude — Pro/Max subscription** | Your subscription | Needs [Claude Code](https://claude.com/claude-code) installed and signed in on the home computer. Live web search included. For receipt photos and voice notes, also save a free Gemini key (or Groq for voice). |
 | **Claude — API key** | Pay per use | From [console.anthropic.com](https://console.anthropic.com/settings/keys). Reads photos. Voice notes need a free Groq key. |
 | **OpenAI — API key** | Pay per use | From [platform.openai.com](https://platform.openai.com/api-keys). Reads photos and voice notes. |
+| **Other (OpenAI-compatible)** | Depends on the provider | Any provider that works like OpenAI: you type its address, key and model name. See *Using another AI provider* below. |
 
 Switch any time: settings page → **Change brain**. The calendar, bills, lists, expenses and notes stay.
 
@@ -203,6 +204,38 @@ Switch any time: settings page → **Change brain**. The calendar, bills, lists,
   their own free services, so they work either way.
 - **Daily and per-minute limits.** Heavy use can hit Google's free quota; it resets on its own.
 - **Google may change the free tier** at any time.
+
+### Using another AI provider
+
+Choose **Other (OpenAI-compatible)** on the brain page, then type three things from your provider's
+page: the **address** (the "base URL", usually ending in `/v1`), your **API key**, and the exact
+**model name**. Press **Test**. Miles makes one tiny chat call and tells you in plain words what's wrong
+if it fails. Nothing is saved until the test works. The key is stored only in the private `secrets.json`
+on the home computer, like the other keys, and is never shown or logged.
+
+**Examples only.** Addresses and model names change, so always copy them from the provider's own page:
+
+| Provider | Address (example) |
+|---|---|
+| OpenRouter | `https://openrouter.ai/api/v1` |
+| Alibaba DashScope (compatible mode) | `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` |
+| Groq | `https://api.groq.com/openai/v1` |
+| Ollama on the same computer | `http://localhost:11434/v1` (no key needed) |
+
+Things to know:
+
+- **Your data goes to that provider.** Everything Miles sees (calendar, bills, receipts, email) is
+  sent to whichever provider you pick, under their privacy terms. Choose one you're comfortable with.
+- **`https://` only for the internet.** `http://` is accepted only for this computer or a machine on your
+  own network (like a local Ollama), because it would send your key unprotected.
+- **Tools.** Miles needs a model that supports tool calling (function calling) to save reminders, bills
+  and notes. If the model doesn't, Miles still chats, says so, and never pretends he saved something.
+- **Photos** need a model that can see. If yours can't, Miles says so, and uses a saved Gemini or OpenAI key
+  for photos if you have one.
+- **Voice notes** need speech to text, which many providers don't offer. Without it, add the free
+  [Groq](https://console.groq.com/keys) key in the Voice notes box.
+- **No live web search** with this brain (Miles falls back to Wikipedia and DuckDuckGo).
+- `miles doctor` shows the address and model you chose and whether a test call worked. It never prints the key.
 
 ---
 

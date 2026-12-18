@@ -104,6 +104,7 @@ def _safe_config(cfg):
         "personality": cfg["personality"], "timezone": cfg["timezone"],
         "timezone_confirmed": cfg.get("timezone_confirmed", False), "location": cfg["location"],
         "units": cfg.get("units", "imperial"), "brain": cfg["brain"].get("type", ""), "models": cfg.get("models", {}),
+        "custom": {"base_url": (cfg.get("custom") or {}).get("base_url", "")},
         "briefing": cfg["briefing"], "family_name": cfg.get("family_name", ""),
         "household": cfg.get("household", []), "no_kids": cfg.get("no_kids", False),
         "is_driver": bool(family.members()) and family.members()[0].get("role") == "driver",
@@ -272,6 +273,11 @@ def route(app, path, b):
         if b.get("use", True):
             config.update(brain={"type": provider})
         return {"ok": True, "model": model}
+    if path == "/api/brain/custom":
+        r = brains.check_custom(b.get("base_url"), b.get("key"), b.get("model"))
+        if b.get("use", True):
+            config.update(brain={"type": "custom"})
+        return {"ok": True, "model": r["model"], "tools": r["tools"], "base_url": r["base_url"]}
     if path == "/api/brain/cli":
         t = b.get("type")
         if t not in {c["type"] for c in brains.CHOICES} or t not in ("claude_code", "gemini_cli"):
@@ -290,6 +296,8 @@ def route(app, path, b):
         t = b.get("type")
         if t not in {c["type"] for c in brains.CHOICES}:
             return {"ok": False, "error": "unknown brain"}
+        if t == "custom" and not (config.load().get("custom") or {}).get("base_url"):
+            return {"ok": False, "error": "Enter the provider's address, key and model name first."}
         config.update(brain={"type": t})
         return {"ok": True}
     if path == "/api/telegram/token":

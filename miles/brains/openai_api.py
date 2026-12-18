@@ -26,14 +26,28 @@ class OpenAiApi(Brain):
     type = "openai"
     label = "OpenAI (API key)"
 
-    def __init__(self, key, model):
-        self.key, self.model = key, model or "gpt-4.1-mini"
+    def __init__(self, key, model, base_url=URL):
+        self.key, self.model, self.base_url = key, model or "gpt-4.1-mini", base_url
+
+    # [2026-12-18] The pieces below are the seams the "other OpenAI-compatible provider" brain
+    # (custom_api.py) overrides. For OpenAI itself they behave exactly as before.
+    def _headers(self):
+        return {"Authorization": f"Bearer {self.key}"}
+
+    def _fail(self, e):
+        return _error(e)
+
+    def _run(self, fn, *args, **kw):
+        try:
+            return fn(*args, **kw)
+        except net.HttpError as e:
+            raise self._fail(e) from None
 
     def _post(self, path, body, timeout=120):
-        try:
-            return net.post_json(f"{URL}{path}", body, headers={"Authorization": f"Bearer {self.key}"}, timeout=timeout)
-        except net.HttpError as e:
-            raise _error(e) from None
+        return self._run(net.post_json, f"{self.base_url}{path}", body, headers=self._headers(), timeout=timeout)
+
+    def _chat(self, msgs, tools):
+        return self._post("/chat/completions", {"model": self.model, "messages": msgs, "tools": tools})
 
     def reply(self, history, text):
         msgs = [{"role": "system", "content": self.system()}]
@@ -42,7 +56,7 @@ class OpenAiApi(Brain):
         tools = [{"type": "function", "function": {"name": t["name"], "description": t["description"],
                                                    "parameters": t["schema"]}} for t in self.tool_list()]
         for _ in range(MAX_TOOL_ROUNDS):
-            r = self._post("/chat/completions", {"model": self.model, "messages": msgs, "tools": tools})
+            r = self._chat(msgs, tools)
             msg = r["choices"][0]["message"]
             calls = msg.get("tool_calls") or []
             if not calls:
@@ -71,11 +85,8 @@ class OpenAiApi(Brain):
 
     def transcribe(self, audio_bytes, mime="audio/ogg"):
         body, ctype = net.multipart({"model": "whisper-1"}, {"file": ("voice.ogg", audio_bytes, mime)})
-        try:
-            r = net.request("POST", f"{URL}/audio/transcriptions", data=body, timeout=120,
-                            headers={"Authorization": f"Bearer {self.key}", "Content-Type": ctype})
-        except net.HttpError as e:
-            raise _error(e) from None
+        r = self._run(net.request, "POST", f"{self.base_url}/audio/transcriptions", data=body, timeout=120,
+                      headers=dict(self._headers(), **{"Content-Type": ctype}))
         return (r.get("text") or "").strip()
 
 
