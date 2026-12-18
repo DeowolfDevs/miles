@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#2f6f5e">
-<title>Family Hub</title>
+<title>Miles</title>
 <style>
   :root {
     --bg: #f6f4f0; --side: #f1eee8; --card: #ffffff; --ink: #1c2321; --muted: #6b716e; --line: #e6e2da;
@@ -409,8 +409,9 @@ function render() {
   const unread = D.inbox.filter(r => !r.seen).length;
   const pages = PAGES.filter(([k]) => k !== "expenses" || D.people.some(p => p.driver));
   document.querySelector(".brand svg").innerHTML = ICONS.house || "";
+  document.querySelector(".brand span").textContent = D.solo ? "Personal assistant" : "Family assistant";
   const badge = k => (k === "inbox" && unread ? `<span class="badge">${unread}</span>` : "");
-  $("#nav").innerHTML = pages.map(([k, n, ic]) => `<button class="nav ${page === k ? "on" : ""}" onclick="go('${k}')">${I(ic)}${n}${badge(k)}</button>`).join("");
+  $("#nav").innerHTML = pages.map(([k, n, ic]) => [k, k === "family" && D.solo ? "People" : n, ic]).map(([k, n, ic]) => `<button class="nav ${page === k ? "on" : ""}" onclick="go('${k}')">${I(ic)}${n}${badge(k)}</button>`).join("");
   const tabs = [["home", "Home", "house"], ["calendar", "Calendar", "calendar"], ["bills", "Bills", "credit-card"], ["inbox", "Inbox", "inbox"]];
   $("#tabbar").innerHTML = tabs.map(([k, n, ic]) => `<button class="${page === k ? "on" : ""}" onclick="go('${k}')">${I(ic)}${n}${badge(k)}</button>`).join("")
     + `<button class="${tabs.some(t => t[0] === page) ? "" : "on"}" onclick="openMore()">${I("list-todo")}More</button>`;
@@ -431,12 +432,12 @@ function header() {
   // "the Jensens" -> "Jensen family", "the Davises" -> "Davis family"
   let fam = (D.family || "").trim();
   if (/^the\s+/i.test(fam)) { fam = fam.replace(/^the\s+/i, ""); fam = /(s|x|z|ch|sh)es$/i.test(fam) ? fam.slice(0, -2) : fam.replace(/s$/i, ""); }
-  const title = v ? `${esc(v.name)}'s day` : `${part}, ${fam ? esc(fam) + " family" : esc(D.me.name.split(" ")[0])}`;
+  const title = v ? `${esc(v.name)}'s day` : `${part}, ${fam && !D.solo ? esc(fam) + " family" : esc(D.me.name.split(" ")[0])}`;
   const parents = D.people.filter(p => p.kind === "parent"), kids = D.people.filter(p => p.kind === "kid");
   const chip = p => `<button class="person ${view === p.key ? "on" : ""}" onclick="setView('${p.key}')"><span class="av" style="background:${p.color}22;color:${p.color}">${esc(p.initials)}</span>${esc(p.name)}<small>${p.label ? `(${esc(p.label)})` : p.age != null ? `(${p.age})` : "&nbsp;"}</small></button>`;
   return `<div class="top"><div><h1>${title}</h1><div class="date">${t.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}${v ? ` · <a href="#" onclick="setView('all');return false">whole family</a>` : ""}</div></div>
-    <div class="people"><button class="person ${view === "all" ? "on" : ""}" onclick="setView('all')"><span class="av" style="background:var(--accent-soft);color:var(--accent)">${I("users", "sm")}</span>Family<small>&nbsp;</small></button>
-      ${parents.map(chip).join("")}${kids.length ? `<span class="sep"></span>${kids.map(chip).join("")}` : ""}</div></div>`;
+    ${D.solo ? "" : `<div class="people"><button class="person ${view === "all" ? "on" : ""}" onclick="setView('all')"><span class="av" style="background:var(--accent-soft);color:var(--accent)">${I("users", "sm")}</span>Family<small>&nbsp;</small></button>
+      ${parents.map(chip).join("")}${kids.length ? `<span class="sep"></span>${kids.map(chip).join("")}` : ""}</div>`}</div>`;
 }
 const moreDlg = $("#more-dlg");
 function openMore() {
@@ -450,7 +451,7 @@ function pageHome() {
   const v = viewer();
   return `${briefing()}
     <div class="grid3">${calCard()}${parentView() ? billsCard() : kidTodosCard()}${emailsCard(3)}</div>
-    ${parentView() ? `<div class="two">${glanceCard()}${todosCard(6)}</div>` : glanceCard()}
+    ${!parentView() ? glanceCard() : D.people.some(p => p.kind === "kid") ? `<div class="two">${glanceCard()}${todosCard(6)}</div>` : todosCard(8)}
     ${v && v.driver ? `<div style="margin-top:16px">${expensesCard()}</div>` : ""}`;
 }
 function briefing() {
@@ -492,14 +493,14 @@ function dayList(d) {
     + bl.map(b => row("", "var(--warn)", billIcon(b.name), `${esc(b.name)} due`, money(b.amount))).join("")
     + its.map(e => {
       const t = e.time === "all day" ? "All day" : e.time.split("–")[0];
-      const sub = [e.who || (e.google ? "" : "All family"), e.time.includes("–") ? e.time : "", e.place].filter(Boolean).map(esc).join(" · ");
+      const sub = [e.who || (e.google || D.solo ? "" : "All family"), e.time.includes("–") ? e.time : "", e.place].filter(Boolean).map(esc).join(" · ");
       return row(t, colorFor(e.who), evIcon(e), `${esc(e.title)}${e.changed ? ' <span class="chg">(updated)</span>' : ""}`, sub + (e.google ? " · Google" : ""));
     }).join("");
 }
 function calCard() {
   const today = pd(D.today);
-  return `<section class="card cal"><div class="head"><h2>${I("calendar")}Family calendar</h2><button class="more" onclick="go('calendar')">View calendar →</button></div>
-    <div class="calwrap"><div>${mini()}${legend()}</div>
+  return `<section class="card cal"><div class="head"><h2>${I("calendar")}${D.solo ? "Calendar" : "Family calendar"}</h2><button class="more" onclick="go('calendar')">View calendar →</button></div>
+    <div class="calwrap"><div>${mini()}${D.solo ? "" : legend()}</div>
     <div class="tl"><h3>${same(selDay, today) ? "Today, " : ""}${dayD(selDay)}</h3>${dayList(selDay)}</div></div></section>`;
 }
 function pickDay(s) { selDay = pd(s); render(); }
@@ -544,7 +545,7 @@ function emailRow(r, full) {
 }
 function emailsCard(n) {
   const rows = D.inbox.filter(r => showEmail(r));
-  const none = D.accounts.email ? "Nothing important right now." : `Connect Gmail in <a href="#" onclick="go('settings');return false">Settings</a> and Miles will pick out bills, school news and deadlines.`;
+  const none = D.accounts.email ? "Nothing important right now." : `Connect Gmail in <a href="#" onclick="go('settings');return false">Settings</a> and Miles will pick out bills, appointments and deadlines.`;
   return `<section class="card"><div class="head"><div><h2>${I("mail")}Important emails</h2><div class="sub">Curated by MILES</div></div><button class="more" onclick="go('inbox')">View inbox →</button></div>
     ${rows.slice(0, n).map(r => emailRow(r)).join("") || `<div class="empty">${none}</div>`}</section>`;
 }
@@ -577,7 +578,7 @@ function kidCard(k) {
 function glanceCard() {
   const v = viewer();
   const kids = v && v.kind === "kid" ? [v] : D.people.filter(p => p.kind === "kid");
-  if (!kids.length) return `<section class="card"><div class="head"><h2>${I("users")}Family at a glance</h2></div><div class="empty">Add the kids on the home computer's settings page (Family details) and each gets a card here.</div></section>`;
+  if (!kids.length) return "";      // no kids: no kids' card (and no nagging)
   return `<section class="card"><div class="head"><h2>${I("users")}${v && v.kind === "kid" ? esc(v.name) + " at a glance" : "Family at a glance"}</h2></div><div class="glance">${kids.map(kidCard).join("")}</div></section>`;
 }
 
@@ -594,7 +595,7 @@ function todoRow(t) {
 }
 function todosCard(n) {
   const items = D.todos.filter(t => showTodo(t));
-  return `<section class="card"><div class="head"><h2>${I("check-square")}Household to-do list</h2><button class="more" onclick="go('todos')">View all →</button></div>
+  return `<section class="card"><div class="head"><h2>${I("check-square")}${D.solo ? "To-do list" : "Household to-do list"}</h2><button class="more" onclick="go('todos')">View all →</button></div>
     ${items.slice(0, n).map(todoRow).join("") || `<div class="empty">All clear.</div>`}
     <form class="add" onsubmit="addTodo(event, 'td-quick')"><input id="td-quick" placeholder="Add a to-do…" autocomplete="off"><button class="primary">Add</button></form></section>`;
 }
@@ -697,7 +698,7 @@ function pageBriefing() {
   const b = briefData(), v = b.v;
   const hr = (tm, sub, c, ic, title, meta, flag) => `<div class="hr"><div class="tm">${tm}${sub ? `<small>${sub}</small>` : ""}</div>
     <div class="what" style="--c:${c}">${I(ic)}<div><b>${title}${flag || ""}</b><small>${meta}</small></div></div></div>`;
-  const meta = e => [e.who || (e.google ? "" : "All family"), e.place, e.google ? "Google Calendar" : ""].filter(Boolean).map(esc).join(" · ");
+  const meta = e => [e.who || (e.google || D.solo ? "" : "All family"), e.place, e.google ? "Google Calendar" : ""].filter(Boolean).map(esc).join(" · ");
   const schedule = [
     ...b.dates.map(x => hr("Today", "", "var(--danger)", "cake", esc(x.text), "")),
     ...b.allday.map(e => hr("All day", "", colorFor(e.who), evIcon(e), esc(e.title), meta(e))),

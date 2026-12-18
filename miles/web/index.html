@@ -74,7 +74,7 @@ a { color: var(--accent); }
 </head>
 <body>
 <main>
-  <header><div class="logo">M</div><div><h1 id="title">Miles</h1><div class="muted" id="subtitle">Your family assistant</div></div></header>
+  <header><div class="logo">M</div><div><h1 id="title">Miles</h1><div class="muted" id="subtitle">Your assistant</div></div></header>
   <div class="steps" id="steps"></div>
   <div id="view"></div>
 </main>
@@ -129,11 +129,12 @@ function render() {
 function renderWelcome() {
   $("#view").innerHTML = `
   <div class="card">
-    <h2>Let's set up your family assistant</h2>
-    <p>Miles lives on this computer and talks to your family through Telegram. He keeps the family calendar,
-       reminds you about bills, keeps the shopping list, logs road expenses from receipt photos and checks the
-       weather on your route.</p>
-    <p class="muted">About 5 minutes. You'll need Telegram on your phone. You can add your partner afterwards.</p>
+    <h2>Let's set up your assistant</h2>
+    <p>Miles lives on this computer and talks to you through Telegram. He keeps your calendar, reminds you about
+       bills, keeps the shopping list and to-dos, and if you drive a truck, logs road expenses from receipt photos and
+       checks the weather on your route.</p>
+    <p class="muted">About 5 minutes. You'll need Telegram on your phone. It works for just you, and you can add a
+       partner, roommate or family afterwards.</p>
     <div class="row"><button onclick="go(1)">Get started</button></div>
   </div>`;
 }
@@ -242,7 +243,7 @@ function renderConnect() {
     $("#view").innerHTML = `
     <div class="card"><h2>Say hello</h2>
       <p><span class="ok">✓ Paired with ${esc(S.config.members.map(m => m.name).join(", "))}</span>.
-         Miles only answers your family's accounts. You can add your partner after setup.</p>
+         Miles only answers the people you add. You can add others after setup, or keep it just for you.</p>
       <div class="row"><button onclick="go(4)">Next →</button>
         <button class="secondary" onclick="startPairing()">Pair a different account</button></div>
     </div>
@@ -303,15 +304,21 @@ function renderYou() {
   const pers = [["butler", "Butler", "Calm, capable, a dry wit"], ["friendly", "Friendly", "Warm, casual, upbeat"],
                 ["direct", "Straight to the point", "Short answers, no small talk"]];
   $("#view").innerHTML = `
-  <div class="card"><h2>A little about your family</h2>
+  <div class="card"><h2>A little about you</h2>
     <label for="owner">Your first name</label><input id="owner" value="${esc(c.owner_name)}">
-    <label for="fam">Family name <span class="muted">(optional, e.g. "the Carters")</span></label>
+    <label><input type="checkbox" id="isdriver" style="width:auto" ${c.is_driver ? "checked" : ""}> I drive a truck for work
+      <span class="muted" style="font-weight:400">(adds road expenses, per diem, route weather and truck stops)</span></label>
+    <label for="fam">Household or family name <span class="muted">(optional, e.g. "the Carters")</span></label>
     <input id="fam" value="${esc(c.family_name)}">
-    <label>Kids & pets</label>
-    <span class="muted">So Miles knows who's who ("Leo's game", "Biscuit's vet visit"). Birthdays are optional; kids' birthdays get reminders.</span>
-    <div id="hh"></div>
-    <div class="row" style="margin-top:6px"><button class="secondary" onclick="hhAdd('kid')">+ Add a kid</button>
-      <button class="secondary" onclick="hhAdd('pet')">+ Add a pet</button></div>
+    <label>Any kids or pets at home?</label>
+    <div class="row" style="margin-top:0">
+      <button class="choice" style="width:auto;margin:0" data-kids="yes" onclick="setKids(true)"><b>Yes</b></button>
+      <button class="choice" style="width:auto;margin:0" data-kids="no" onclick="setKids(false)"><b>No</b></button></div>
+    <div id="hhbox" class="hidden">
+      <span class="muted">So Miles knows who's who. Birthdays are optional; kids' birthdays get reminders.</span>
+      <div id="hh"></div>
+      <div class="row" style="margin-top:6px"><button class="secondary" onclick="hhAdd('kid')">+ Add a kid</button>
+        <button class="secondary" onclick="hhAdd('pet')">+ Add a pet</button></div></div>
     <label for="city">Home town <span class="muted">(for weather)</span></label>
     <input id="city" placeholder="e.g. Kennesaw, GA" value="${esc(c.location.name)}">
     <label for="tz">Time zone <span class="muted">(so reminders arrive on time)</span></label>
@@ -331,8 +338,19 @@ function renderYou() {
   </div>
   <div class="row"><button class="secondary" onclick="go(3)">← Back</button></div>`;
   HH = (c.household || []).map(h => ({ ...h }));
-  if (!HH.length && !c.setup_complete) HH = [{ name: "", kind: "kid", birthday: "", details: "" }];
-  hhRender();
+  KIDS = HH.length ? true : c.no_kids ? false : null;     // null = not answered yet
+  showKids();
+}
+let KIDS = null;
+function setKids(yes) {
+  KIDS = yes;
+  if (yes && !HH.length) HH = [{ name: "", kind: "kid", birthday: "", details: "" }];
+  showKids();
+}
+function showKids() {
+  document.querySelectorAll("[data-kids]").forEach(b => b.classList.toggle("sel", KIDS !== null && (b.dataset.kids === "yes") === KIDS));
+  $("#hhbox").classList.toggle("hidden", KIDS !== true);
+  if (KIDS) hhRender();
 }
 let HH = null;   // kids and pets being edited
 function hhRender() {
@@ -357,7 +375,9 @@ async function saveYou() {
   const btn = $("#youbtn");
   const p = document.querySelector("[data-p].sel");
   busy(btn, "Saving…");
-  const r = await api("/api/profile", { household: HH.filter(h => h.name.trim()), owner_name: $("#owner").value, family_name: $("#fam").value, assistant_name: $("#aname").value,
+  if (KIDS === null) { $("#youmsg").innerHTML = '<span class="err">Answer “Any kids or pets at home?” first.</span>'; done(btn); return; }
+  const kids = KIDS && HH.some(h => h.name.trim());
+  const r = await api("/api/profile", { ...(kids ? { household: HH.filter(h => h.name.trim()) } : { no_kids: true }), is_driver: $("#isdriver").checked, owner_name: $("#owner").value, family_name: $("#fam").value, assistant_name: $("#aname").value,
     city: $("#city").value, timezone: $("#tz").value.trim(), browser_tz: browserTz(), personality: p ? p.dataset.p : "friendly", units: $("#units").value,
     briefing: { enabled: $("#brief").checked, time: $("#btime").value || "07:30" } });
   done(btn);
@@ -415,8 +435,8 @@ function renderHome() {
   $("#subtitle").textContent = alive ? "Running" : "Not running";
   $("#view").innerHTML = `
   ${sessionStorage.getItem("fresh") ? `<div class="card"><h2>🎉 All set</h2>
-    <p>Check Telegram — ${esc(c.assistant_name)} just said hello. Next: add your partner below, then try
-    <i>“Electric bill is due the 15th”</i> or <i>“Add milk to the list”</i>.</p></div>` : ""}
+    <p>Check Telegram — ${esc(c.assistant_name)} just said hello. Try <i>“Electric bill is due the 15th”</i> or
+    <i>“Add milk to the list”</i>. Sharing Miles with a partner, roommate or family? Add them under Family below.</p></div>` : ""}
   <div class="card"><div class="grid">
     <div class="stat"><small>Status</small>${alive ? '<span class="ok">● Running</span>' : '<span class="err">● Not running</span>'}</div>
     <div class="stat"><small>Brain</small>${esc(brain)}<span class="muted">${esc(model)}</span></div>
@@ -567,19 +587,19 @@ function accountsCard() {
 
 // ---------------------------------------------------------------- family
 let adding = null;   // {name, role} while pairing an extra family member
-const ROLE = { driver: "Driver", spouse: "Partner", other: "Family" };
+const ROLE = { driver: "Truck driver", spouse: "Partner", roommate: "Roommate", other: "Family" };
 function familyCard() {
   const ms = S.config.members;
-  return `<div class="card"><h2>Family</h2>
+  return `<div class="card"><h2>${ms.length > 1 ? "Family" : "People"}</h2>
     ${ms.map(m => `<div class="row" style="margin-top:6px"><b style="flex:1">${esc(m.name)}</b>
       <span class="muted">${ROLE[m.role] || "Family"}${m.username ? " · @" + esc(m.username) : ""}</span>
       ${ms.length > 1 ? `<button class="secondary" onclick="removeMember(${m.id})">Remove</button>` : ""}</div>`).join("")}
     <p class="muted" style="margin-top:12px">${S.config.group_chat ? "✓ Family group chat connected." :
       "Optional: make a Telegram group with your family, add @" + esc(S.config.bot_username) + " to it and send /familychat there."}</p>
-    <h3 style="font-size:16px;margin:16px 0 4px">Add someone</h3>
-    <p class="muted">They'll need Telegram on their phone. Fill this in, then they tap the link on <b>their</b> phone.</p>
-    <div class="grid"><input id="addname" placeholder="Their first name, e.g. Jordan">
-      <select id="addrole"><option value="spouse">Partner</option><option value="driver">Driver</option><option value="other">Other family</option></select></div>
+    <h3 style="font-size:16px;margin:16px 0 4px">Add someone <span class="muted" style="font-weight:400">(optional)</span></h3>
+    <p class="muted">Share Miles with a partner, roommate or family member. They'll need Telegram on their phone.</p>
+    <div class="grid"><input id="addname" placeholder="Their first name">
+      <select id="addrole"><option value="spouse">Partner</option><option value="roommate">Roommate</option><option value="other">Family member</option><option value="driver">Truck driver</option></select></div>
     <div class="row"><button onclick="startAdd()">Add to Miles</button><span id="famsg"></span></div>
   </div>`;
 }

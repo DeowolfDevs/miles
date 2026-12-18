@@ -8,6 +8,9 @@ bills (with the link to pay), keeps the shopping list, logs road expenses from r
 checks the weather along the route. Both parents talk to him from their own phones, and he works
 with whichever AI you choose, including a **free** one.
 
+It works just as well for **one person**: partners, roommates, kids and the truck-driver tools are all optional.
+Setup asks, and anything you don't use stays out of the way.
+
 ---
 
 ## What you need

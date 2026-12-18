@@ -110,8 +110,9 @@ def _unique_initials(name, used):
 def people_list():
     """Everyone shown as an avatar: parents first, then kids. Pets are listed but not as views."""
     out, i, used = [], 0, set()
+    has_kids = any(h["kind"] == "kid" for h in family.household())
     for m in family.members():
-        label = {"driver": "Dad", "spouse": "Mom"}.get(m.get("role"), "")
+        label = ({"driver": "Dad", "spouse": "Mom"} if has_kids else {"roommate": "Roommate"}).get(m.get("role"), "")
         out.append({"key": f"m{m['id']}", "name": m["name"], "kind": "parent", "label": label,
                     "aliases": [m["name"], m["name"].split(" ")[0]] + ([label] if label else []),
                     "initials": _unique_initials(m["name"], used), "color": COLORS[i % len(COLORS)], "id": m["id"],
@@ -206,7 +207,7 @@ def page_data(me):
     inbox_rows = mail.inbox()
     last = db.get("last_poll")
     return {
-        "people": people_list(), "briefing": briefing_items(today, bl, events, inbox_rows),
+        "people": people_list(), "briefing": briefing_items(today, bl, events, inbox_rows), "solo": family.solo(),
         "photos": photo_info(),
         "inbox": [dict(r, owner_name=(family.member(r["owner"]) or {}).get("name", "")) for r in inbox_rows],
         "todos": todos.current(today),

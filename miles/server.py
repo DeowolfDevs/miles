@@ -105,7 +105,8 @@ def _safe_config(cfg):
         "timezone_confirmed": cfg.get("timezone_confirmed", False), "location": cfg["location"],
         "units": cfg.get("units", "imperial"), "brain": cfg["brain"].get("type", ""), "models": cfg.get("models", {}),
         "briefing": cfg["briefing"], "family_name": cfg.get("family_name", ""),
-        "household": cfg.get("household", []),
+        "household": cfg.get("household", []), "no_kids": cfg.get("no_kids", False),
+        "is_driver": bool(family.members()) and family.members()[0].get("role") == "driver",
         "members": [{"id": m["id"], "name": m["name"], "role": m.get("role"), "username": m.get("username", "")}
                     for m in family.members()],
         "owner_set": bool(family.members()), "bot_username": cfg["telegram"].get("bot_username", ""),
@@ -316,7 +317,7 @@ def route(app, path, b):
             app.assistant = None
             time.sleep(1)
         app.pair_code = new_pairing_code()
-        app.pair_role = b.get("role") if b.get("role") in family.ROLES else ("driver" if not family.members() else "spouse")
+        app.pair_role = b.get("role") if b.get("role") in family.ROLES else ("other" if not family.members() else "spouse")
         app.pair_name = (b.get("name") or "").strip()[:40]
         app.pair_tg = start_pairing(token)
         app.pair_seen = time.time()
@@ -469,11 +470,21 @@ def profile(b):
         t = str(b["briefing"].get("time", "07:30"))
         changes["briefing"] = {"enabled": bool(b["briefing"].get("enabled", True)),
                                "time": t if len(t) == 5 and t[2] == ":" else "07:30"}
-    if isinstance(b.get("household"), list):
+    if isinstance(b.get("is_driver"), bool) and family.members():
+        me = family.members()[0]
+        if b["is_driver"]:
+            family.set_role(me["id"], "driver")
+        elif me.get("role") == "driver":
+            family.set_role(me["id"], "other")
+    if b.get("no_kids") is True:
+        family.set_household([])
+        changes["no_kids"] = True
+    elif isinstance(b.get("household"), list):
         try:
             family.set_household(b["household"])
         except ValueError as e:
             return {"ok": False, "error": str(e)}
+        changes["no_kids"] = False
     city_tz = None
     if (b.get("city") or "").strip():
         loc = web.geocode(b["city"].strip())

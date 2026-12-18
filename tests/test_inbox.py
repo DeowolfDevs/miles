@@ -226,6 +226,35 @@ class HouseholdTests(unittest.TestCase):
     def setUp(self):
         tf.fresh()
 
+    def test_single_person(self):
+        from miles import pages, persona, server
+        family.remove(JORDAN)
+        server.profile({"no_kids": True, "is_driver": False, "timezone": "America/Chicago"})
+        self.assertTrue(family.solo())
+        self.assertEqual(family.member(ALEX)["role"], "other")
+        self.assertIn("the personal assistant of Alex", persona.system_prompt())
+        data = pages.page_data(family.member(ALEX))
+        self.assertTrue(data["solo"])
+        self.assertEqual(data["people"][0]["label"], "")          # no "Dad" without kids
+        server.profile({"is_driver": True, "timezone": "America/Chicago"})
+        self.assertEqual(family.member(ALEX)["role"], "driver")
+        family.add(JORDAN, "Jordan", "roommate")
+        self.assertFalse(family.solo())
+        self.assertEqual(pages.page_data(family.member(ALEX))["people"][1]["label"], "Roommate")
+
+    def test_no_kids_answer(self):
+        from miles import persona, server
+        app = mock.Mock()
+        family.set_household([{"name": "Maya", "kind": "kid"}])
+        r = server.profile({"no_kids": True, "timezone": "America/Chicago"})
+        self.assertTrue(r["ok"])
+        self.assertEqual(family.household(), [])
+        self.assertTrue(config.load()["no_kids"])
+        self.assertIn("No kids or pets at home.", persona.system_prompt())
+        server.profile({"household": [{"name": "Leo", "kind": "kid"}], "timezone": "America/Chicago"})
+        self.assertFalse(config.load()["no_kids"])
+        self.assertIn("Kids: Leo", persona.system_prompt())
+
     def test_kids_and_pets(self):
         from miles import people, persona
         kids = [{"name": "Maya", "kind": "kid", "birthday": "2014-03-14", "details": "7th grade, Lincoln Middle"},

@@ -15,6 +15,7 @@ DEFAULTS = {
     "owner_name": "",                 # the person who ran setup (usually the driver)
     "family_name": "",                # e.g. "the Thompsons"
     "household": [],                  # kids and pets: {"name", "kind": kid|pet, "birthday", "details"}
+    "no_kids": False,                 # set when setup was told there are no kids or pets
     "personality": "friendly",        # butler | friendly | direct
     "timezone": "UTC",
     "timezone_confirmed": False,      # set once the owner (or their browser) has given one

@@ -15,7 +15,7 @@ import threading
 
 from . import config
 
-ROLES = ("driver", "spouse", "other")
+ROLES = ("driver", "spouse", "roommate", "other")
 _local = threading.local()
 
 
@@ -39,7 +39,7 @@ def by_name(name):
     n = (name or "").strip().lower().lstrip("@")
     for prefix in ("my ", "the "):
         n = n[len(prefix):] if n.startswith(prefix) else n
-    aliases = {"husband": "driver", "dad": "driver", "wife": "spouse", "mom": "spouse"}
+    aliases = {"husband": "driver", "dad": "driver", "wife": "spouse", "mom": "spouse", "partner": "spouse"}
     n_role = aliases.get(n, n)
     for m in members():
         if n in ((m.get("name") or "").lower(), (m.get("name") or "").lower().split(" ")[0],
@@ -54,6 +54,17 @@ def add(uid, name, role="other", username=""):
                "role": role if role in ROLES else "other", "username": username or ""})
     tg = config.load()["telegram"]
     config.update(telegram=dict(tg, members=ms))
+
+
+def set_role(uid, role):
+    m = member(uid)
+    if m and role in ROLES:
+        add(uid, m["name"], role, m.get("username", ""))
+
+
+def solo():
+    """Just one person, no kids: Miles is a personal assistant, not a family one."""
+    return len(members()) <= 1 and not any(h["kind"] == "kid" for h in household())
 
 
 def remove(uid):

@@ -334,7 +334,7 @@ class PageTests(unittest.TestCase):
         t = family.page_token(JORDAN)
         code, body = self.get(f"/f/{t}/")
         self.assertEqual(code, 200)
-        self.assertIn(b"Family Hub", body)
+        self.assertIn(b"<title>Miles</title>", body)
         code, body = self.get(f"/f/{t}/calendar.ics")
         self.assertTrue(body.startswith(b"BEGIN:VCALENDAR"))
 

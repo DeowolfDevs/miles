@@ -1,6 +1,6 @@
 [project]
 name = "miles-assistant"
-version = "0.1.0"
+version = "0.1.1"
 description = "M.I.L.E.S. — a family assistant in Telegram with any AI brain"
 readme = "README.md"
 license = { text = "MIT" }

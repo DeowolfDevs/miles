@@ -15,7 +15,7 @@ if MAC:
     exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Miles", console=False)
     coll = COLLECT(exe, a.binaries, a.datas, name="Miles")
     app = BUNDLE(coll, name="Miles.app", bundle_identifier="com.deowolfdevs.miles",
-                 info_plist={"LSUIElement": True, "CFBundleShortVersionString": "0.1.0"})
+                 info_plist={"LSUIElement": True, "CFBundleShortVersionString": "0.1.1"})
 else:
     exe = EXE(pyz, a.scripts, a.binaries, a.datas, [], name="Miles" if WIN else "miles",
               console=not WIN, upx=False)
