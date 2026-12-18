@@ -78,7 +78,7 @@
   .brief b { display: block; font-size: 16px; }
   .brief .t { font-size: 13px; color: var(--ink); opacity: .85; margin-top: 2px; }
   .brief .lead b { font-size: 20px; }
-  .brief .lead .t { font-size: 15px; color: var(--muted); opacity: 1; }
+  .brief .lead .t { font-size: 15px; color: var(--muted); opacity: 1; display: block; }
   .brief svg.i { color: var(--accent); margin-top: 2px; }
   .brief .urgent svg.i { color: var(--danger); }
   .brief .go { cursor: pointer; border-radius: 0; transition: background .15s; }
@@ -234,7 +234,7 @@
     .grid3 { grid-template-columns: 1fr 1fr; }
     .grid3 > .cal { grid-column: 1 / -1; }
     .two { grid-template-columns: 1fr; }
-    .brief { grid-template-columns: 1fr 1fr; }
+    .brief { grid-template-columns: 1fr 1fr !important; }
     .brief > div:nth-child(3) { border-left: 0; }
     .brief > div:nth-child(n+3) { border-top: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
   }
@@ -246,9 +246,11 @@
     .date { font-size: 14px; }
     .top { flex-direction: column; gap: 10px; }
     .people { width: 100%; }
-    .grid3, .calwrap, .brief { grid-template-columns: 1fr; }
+    .grid3, .calwrap { grid-template-columns: 1fr; }
+    .brief { grid-template-columns: 1fr !important; }
     .brief > div + div { border-left: 0; border-top: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
-    .brief .lead { display: none; }
+    .brief .lead { padding: 12px 18px; }
+    .brief .lead b { font-size: 17px; }
     .brief > div:nth-child(2) { border-top: 0; }
     .bigcal .c { min-height: 54px; }
     .bigcal .ev span { display: none; }
@@ -455,11 +457,17 @@ function pageHome() {
     ${v && v.driver ? `<div style="margin-top:16px">${expensesCard()}</div>` : ""}`;
 }
 function briefing() {
-  const items = D.briefing;
-  if (!items.length || !parentView()) return "";
-  const k = e => `role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"`;
-  return `<div class="brief"><div class="lead go" onclick="go('briefing')" ${k()}>${I("sparkles", "lg")}<div><b>MILES daily briefing</b><span class="t">${items.length} thing${items.length > 1 ? "s" : ""} to know today</span><span class="open">Open full briefing →</span></div></div>
-    ${items.map((b, i) => `<div class="go ${b.urgent ? "urgent" : ""}" onclick="openBrief(${i})" ${k()}>${I(b.icon)}<div><b>${esc(b.title)}</b><div class="t">${esc(b.text)}</div></div></div>`).join("")}</div>`;
+  // always shown: the top things to know, or "all clear" when there's nothing urgent
+  const v = viewer();
+  const items = D.briefing.map((b, i) => ({ ...b, i })).filter(b => parentView() || mentions(b.text, v));
+  const k = `role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"`;
+  const count = items.length ? `${items.length} thing${items.length > 1 ? "s" : ""} to know today` : "Nothing urgent today";
+  const clear = items.length ? { icon: "check-square", title: "Nothing else needs you", text: "That's everything for today." }
+    : { icon: "check-square", title: "All clear today", text: `No bills due, nothing pressing on the calendar${D.accounts.email ? ", nothing waiting in email" : ""}.` };
+  const cards = items.map(b => `<div class="go ${b.urgent ? "urgent" : ""}" onclick="openBrief(${b.i})" ${k}>${I(b.icon)}<div><b>${esc(b.title)}</b><div class="t">${esc(b.text)}</div></div></div>`);
+  if (items.length < 3) cards.push(`<div class="go" onclick="go('briefing')" ${k}>${I(clear.icon)}<div><b>${esc(clear.title)}</b><div class="t">${esc(clear.text)}</div></div></div>`);
+  return `<div class="brief" style="grid-template-columns:1.1fr repeat(${cards.length}, 1fr)"><div class="lead go" onclick="go('briefing')" ${k}>${I("sparkles", "lg")}<div><b>MILES daily briefing</b><span class="t">${count}</span><span class="open">Open full briefing →</span></div></div>
+    ${cards.join("")}</div>`;
 }
 function openBrief(i) {
   const g = (D.briefing[i] || {}).go;
