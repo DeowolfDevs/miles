@@ -575,14 +575,17 @@ def open_folder(p):
 
 WELCOME = """# Welcome
 
-This folder is Miles's memory. Every note here is plain text you can read and edit.
+This folder is Miles's memory. Every note here is plain text you can read and edit, and Miles reads
+them fresh every time, so your edits count.
 
-- **About Us** — what Miles has learned about the family. Fix anything that's wrong.
-- **People/** — one note per person, with their birthdays (`## Dates`) and gift ideas.
-- Anything else Miles saves lands here as its own note.
+- **About Us**: lasting facts about the household.
+- **How Miles Behaves**: your rules for Miles. He follows them.
+- **People/**: one note per person, with birthdays (`## Dates`), gift ideas and what Miles has learned.
+- **Home, Vehicles, Health, Money, School, Routines, Recipes, Road/**: topic notes.
+- **Log/**: what Miles did each day.
+- **Private/<name>/**: things someone said were just for them. Only that person sees them through Miles.
 
-Edit freely: Miles reads these notes fresh every time.
-Tip: in Obsidian, use the graph view to see how people and topics connect.
+Tip: in Obsidian, the graph view shows how people, places and topics connect.
 """
 
 
@@ -596,6 +599,7 @@ def prepare_obsidian():
     w = d / "Welcome.md"
     if not w.exists():
         w.write_text(WELCOME, encoding="utf-8")
+    notes.ensure_layout()
 
 
 def backup_zip():

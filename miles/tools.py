@@ -53,30 +53,93 @@ def _today():
 
 # --- memory ---------------------------------------------------------------
 
+def _viewer():
+    return family.speaker_name() or None
+
+
+def _folder(folder, private):
+    if private:
+        who = family.speaker_name()
+        if not who:
+            raise ValueError("Private notes need to know who's talking.")
+        return notes.private_folder(who)
+    folder = (folder or "").strip().strip("/")
+    if folder and folder not in notes.FOLDERS:
+        raise ValueError(f"Folder must be one of: {', '.join(notes.FOLDERS)} (or empty).")
+    return folder or None
+
+
+NOTE_FOLDER = S("Folder: People (a person), Home, Vehicles, Health, Money, School, Routines, Recipes, Road, "
+                "or empty for general notes like 'About Us'", ("",) + notes.FOLDERS)
+PRIVATE = S("true only if the person said it's just for them (e.g. a surprise or something personal)", type_="boolean")
+
+
+@tool("remember",
+      "Learn something lasting about the family and keep it: a preference, routine, fact or plan that will still "
+      "matter next month (\"Alex fuels at Love's\", \"Maya's practice is Tue and Thu\", \"furnace filter is 16x25x1\"). "
+      "It's added to the right note and to this week's 'what I learned' recap. Use [[Name]] links for people.",
+      {"fact": S("The fact, one short sentence"),
+       "note": S("Note title, e.g. 'About Us', 'Maya', 'Furnace', 'Truck', 'Groceries we like'"),
+       "folder": NOTE_FOLDER, "private": PRIVATE},
+      ["fact", "note"])
+def remember(fact, note, folder="", private=False):
+    from . import learning
+    try:
+        f = _folder(folder or ("People" if family.by_name(note) or any(
+            h["name"].lower() == note.strip().lower() for h in family.household()) else ""), private)
+    except ValueError as e:
+        return str(e)
+    p = notes._path(note, f)
+    notes.add_to_section(p, "Learned", f"{fact.strip()} ({clock.now().date().isoformat()})")
+    learning.note(fact, f"{f + '/' if f else ''}{p.stem}", family.speaker_name() if private else "")
+    return f"Remembered in '{(f + '/') if f else ''}{p.stem.replace('-', ' ')}'" + (" (private)." if private else ".")
+
+
+@tool("correct_note",
+      "Fix something in a note that's wrong or out of date (\"it's Logan, not Leo\", \"we switched to Metro Power\"). "
+      "Give the exact old text and the new text. If the old fact should simply go, use an empty new text.",
+      {"note": S("Note title"), "old": S("The exact text to replace"), "new": S("The corrected text (or empty)")},
+      ["note", "old", "new"])
+def correct_note(note, old, new):
+    from . import learning
+    folder, text = notes.find(note, _viewer())
+    if text is None:
+        return f"There's no note called '{note}'. Try search_notes."
+    if not notes.edit(note, old, new, folder or None):
+        return f"I couldn't find that exact text in '{note}'. Read the note and copy the text exactly."
+    private_for = family.speaker_name() if (folder or "").startswith(notes.PRIVATE) else ""
+    learning.note(f"Corrected: “{old.strip()[:80]}” → “{new.strip()[:80] or '(removed)'}”", note, private_for)
+    return f"Fixed in '{note}'."
+
+
 @tool("save_note",
-      "Save something worth remembering in a note. Use the title 'About Us' for lasting facts about the "
-      "family (who's who, kids' ages and schools, the truck and company, home routines, preferences). "
-      "mode=append adds to the note, mode=replace rewrites it.",
-      {"title": S("Note title, e.g. 'About Us', 'Truck', 'School'"),
+      "Write a note (for longer things than `remember`: a recipe, the Wi-Fi details, a how-to). 'About Us' is for "
+      "lasting household facts. mode=append adds to the note, mode=replace rewrites it.",
+      {"title": S("Note title, e.g. 'About Us', 'Wi-Fi', 'Lasagna'"),
        "content": S("What to write (Markdown is fine)"),
+       "folder": NOTE_FOLDER, "private": PRIVATE,
        "mode": S("append or replace", ["append", "replace"])},
       ["title", "content"])
-def save_note(title, content, mode="append"):
-    p = notes.write(title, content, mode=mode)
-    return f"Saved to note '{p.stem.replace('-', ' ')}'."
+def save_note(title, content, mode="append", folder="", private=False):
+    try:
+        f = _folder(folder, private)
+    except ValueError as e:
+        return str(e)
+    p = notes.write(title, content, folder=f, mode=mode)
+    where = f"{f}/" if f else ""
+    return f"Saved to note '{where}{p.stem.replace('-', ' ')}'" + (" (private)." if private else ".")
 
 
-@tool("read_note", "Read a whole note by title.", {"title": S("Note title")}, ["title"])
+@tool("read_note", "Read a whole note by title (any folder).", {"title": S("Note title")}, ["title"])
 def read_note(title):
-    text = notes.read(title)
-    if text is None:
-        text = notes.read(title, "People")
+    folder, text = notes.find(title, _viewer())
     return text if text is not None else f"There's no note called '{title}'. Try search_notes."
 
 
-@tool("search_notes", "Search all notes (including people) for words.", {"query": S("Words to look for")}, ["query"])
+@tool("search_notes", "Search all notes (people, home, vehicles, health, the daily log…) for words.",
+      {"query": S("Words to look for")}, ["query"])
 def search_notes(query):
-    hits = notes.search(query)
+    hits = notes.search(query, viewer=_viewer())
     if not hits:
         return "Nothing found in notes."
     out = []
@@ -86,9 +149,9 @@ def search_notes(query):
     return "\n\n".join(out)
 
 
-@tool("list_notes", "List every note title.")
+@tool("list_notes", "List every note title (not the daily log).")
 def list_notes():
-    items = notes.all_notes()
+    items = notes.all_notes(_viewer(), include_log=False)
     if not items:
         return "No notes yet."
     return "\n".join(f"- {(n['folder'] + '/') if n['folder'] else ''}{n['title']}" for n in items)
@@ -96,7 +159,8 @@ def list_notes():
 
 @tool("delete_note", "Delete a note. Only when someone clearly asks.", {"title": S("Note title")}, ["title"])
 def delete_note(title):
-    return "Deleted." if notes.delete(title) or notes.delete(title, "People") else "No such note."
+    folder, text = notes.find(title, _viewer())
+    return "Deleted." if text is not None and notes.delete(title, folder or None) else "No such note."
 
 
 # --- reminders and scheduled tasks ----------------------------------------
@@ -719,6 +783,25 @@ def available(brain_type):
     return list(TOOLS.values())
 
 
+LOGGED = {"set_reminder", "cancel_reminder", "add_event", "update_event", "cancel_event", "add_bill", "mark_bill_paid",
+          "update_bill", "remove_bill", "add_to_list", "check_off", "log_expense", "delete_expense", "log_per_diem",
+          "add_todo", "complete_todo", "remove_todo", "file_document", "add_important_date", "add_gift_idea",
+          "message_family", "remember", "correct_note", "save_note", "delete_note", "set_my_location"}
+QUIET = ("couldn't", "can't", "isn't", "no such", "there's no", "unknown", "failed", "wrong inputs", "don't know", "must be")
+
+
+def _log_change(name, args, result):
+    """Write what changed into today's log note (not private notes, not failures)."""
+    first = (result or "").strip().splitlines()[0] if result else ""
+    if not first or any(q in first.lower() for q in QUIET) or (isinstance(args, dict) and args.get("private")):
+        return
+    who = family.speaker_name() or "Miles"
+    try:
+        notes.log(f"{who}: {first[:200]}")
+    except OSError:
+        pass
+
+
 def call(name, args):
     t = TOOLS.get(name)
     if not t:
@@ -732,4 +815,7 @@ def call(name, args):
         return f"Tool {name} got the wrong inputs: {e}"
     except Exception as e:  # a tool failure is something to tell the brain, not a crash
         return f"Tool {name} failed: {e}"
-    return result if isinstance(result, str) else json.dumps(result)
+    result = result if isinstance(result, str) else json.dumps(result)
+    if name in LOGGED:
+        _log_change(name, clean, result)
+    return result

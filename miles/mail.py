@@ -499,5 +499,11 @@ def check(uid):
                         pass
     if not lines:
         return ""
+    from . import notes
+    for line in lines:
+        try:
+            notes.log(f"From {who}'s email: {line.splitlines()[0][:200]}")
+        except OSError:
+            pass
     return (f"📧 From {who}'s email:\n" + "\n".join(lines)
             + "\n\nSomething wrong? Tell me (\"remove bill 7\", \"cancel event 12\").")

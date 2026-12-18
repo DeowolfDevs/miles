@@ -21,7 +21,7 @@ from .telegram import Telegram
 log = logging.getLogger("miles")
 
 COMMANDS = [("today", "Today's schedule"), ("week", "The next 7 days"), ("bills", "Bills coming due"),
-            ("lists", "Shopping and errand lists"), ("todo", "Household to-do list"), ("expenses", "This month's road expenses"),
+            ("lists", "Shopping and errand lists"), ("todo", "Household to-do list"), ("learned", "What I've learned this week"), ("expenses", "This month's road expenses"),
             ("reminders", "Upcoming reminders"), ("dates", "Birthdays coming up"),
             ("link", "My family page and calendar link"), ("help", "What I can do"),
             ("forget", "Clear our chat history"), ("status", "How I'm doing")]
@@ -77,6 +77,8 @@ class Assistant:
             log.warning("No Telegram token; assistant not started")
             return False
         family.migrate_single_owner()
+        from . import notes
+        notes.ensure_layout()
         self.tg = Telegram(token)
         saved = db.get("tg_offset")
         if saved:
@@ -249,6 +251,12 @@ class Assistant:
             self.say(chat, cal.agenda(today, 7) or "Nothing on the calendar this week.")
         elif cmd == "bills":
             self.say(chat, bills.summary(today))
+        elif cmd == "learned":
+            from . import learning
+            items = learning.pending()
+            mine = [i for i in items if not i.get("private") or i["private"] == family.speaker_name()]
+            self.say(chat, ("This week I've learned:\n" + "\n".join(f"• {i['text']}" for i in mine)
+                            + "\n\nWrong? Just tell me.") if mine else "Nothing new this week yet.")
         elif cmd in ("todo", "todos"):
             self.say(chat, tools.list_todos())
         elif cmd in ("lists", "list"):
@@ -466,6 +474,32 @@ class Assistant:
         bl = cfg.get("bills") or {}
         if hm >= bl.get("time", "08:00"):
             self._bill_reminders(now, bl.get("remind_days", [3, 1, 0]))
+        self._weekly_learning(now)
+
+    def _weekly_learning(self, now):
+        """Sunday: review the week (afternoon), then tell the family what Miles learned (evening)."""
+        from . import learning
+        if learning.due(now, "review"):
+            db.mark_sent(f"review:{learning.week_key(now)}", now.date().isoformat())
+            threading.Thread(target=self._run_review, name="weekly-review", daemon=True).start()
+        if learning.due(now, "recap"):
+            shared, private = learning.recap()
+            day = now.date().isoformat()
+            db.mark_and_enqueue(f"recap:{learning.week_key(now)}", day, shared or None)
+            for who, text in private.items():
+                m = family.by_name(who)
+                if m:
+                    db.enqueue(text, m["id"])
+
+    def _run_review(self):
+        from . import learning
+        family.set_speaker(None)
+        try:
+            out = brains.make().task(learning.review_prompt())
+            log.info("weekly review: %s", (out or "")[:200])
+        except Exception as e:
+            log.warning("weekly review failed: %s", e)
+            _err(f"Weekly review: {e}")
 
     def _bill_reminders(self, now, lead_days):
         today = now.date()
