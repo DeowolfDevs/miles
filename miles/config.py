@@ -21,8 +21,9 @@ DEFAULTS = {
     "timezone_confirmed": False,      # set once the owner (or their browser) has given one
     "location": {"name": "", "lat": None, "lon": None},
     "units": "imperial",              # imperial (°F, mph) | metric
-    "brain": {"type": ""},             # gemini | anthropic | openai | claude_code | gemini_cli
-    "models": {"gemini": "", "anthropic": "", "openai": ""},   # picked when a key is checked
+    "brain": {"type": ""},             # gemini | anthropic | openai | custom | claude_code | gemini_cli
+    "models": {"gemini": "", "anthropic": "", "openai": "", "custom": ""},   # picked when a key is checked
+    "custom": {"base_url": ""},        # the "Other (OpenAI-compatible)" brain; its key is secrets.json custom_key
     "telegram": {"members": [], "group_chat": None, "bot_username": ""},   # see family.py
     "briefing": {"enabled": True, "time": "07:30"},
     "people": {"remind_days": [7, 1, 0], "time": "09:00"},
@@ -36,7 +37,7 @@ DEFAULTS = {
     "setup_complete": False,
 }
 
-SECRET_KEYS = ("telegram_token", "gemini_key", "anthropic_key", "openai_key", "groq_key", "control_key",
+SECRET_KEYS = ("telegram_token", "gemini_key", "anthropic_key", "openai_key", "custom_key", "groq_key", "control_key",
                "page_tokens", "mail_accounts", "cal_feeds", "immich", "paperless", "server_admin")
 
 _lock = threading.Lock()

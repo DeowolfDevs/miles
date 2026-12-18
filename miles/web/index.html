@@ -151,7 +151,9 @@ function renderBrain() {
       <span class="muted">${esc(c.blurb)}</span></button>`).join("");
   const c = S.choices.find(x => x.type === cur);
   let detail;
-  if (c.key) {
+  if (c.custom) {
+    detail = customForm(c);
+  } else if (c.key) {
     const have = S.config.keys[c.key];
     detail = `
       <ol>
@@ -182,6 +184,38 @@ function renderBrain() {
   <div class="row"><button class="secondary" onclick="go(0)">← Back</button></div>`;
 }
 
+function customForm(c) {
+  const have = S.config.keys[c.key], saved = S.config.custom.base_url, model = S.config.models.custom || "";
+  const same = S.config.brain === c.type;
+  return `
+    <p style="color:var(--warn)"><b>Heads up:</b> ${esc(c.privacy)}</p>
+    <p class="muted">${esc(c.limits)}</p>
+    <label for="cuurl">Address</label>
+    <input id="cuurl" value="${esc(saved)}" placeholder="https://openrouter.ai/api/v1" autocomplete="off" spellcheck="false">
+    <label for="cukey">API key</label>
+    <input id="cukey" type="password" placeholder="${have ? "Saved: " + esc(have) + ". Leave empty to keep it" : "Paste your key"}" autocomplete="off">
+    <label for="cumodel">Model name</label>
+    <input id="cumodel" value="${esc(model)}" placeholder="the exact name from the provider" autocomplete="off" spellcheck="false">
+    <div class="row"><button id="cubtn" onclick="checkCustom()">Test${S.config.setup_complete && S.config.brain && !same ? " & switch" : ""}</button>
+      ${same && saved ? '<button class="secondary" onclick="go(2)">Keep current →</button>' : ""}
+      <span id="cumsg"></span></div>
+    <p class="muted" style="margin-top:12px">Examples only (check your provider's page for its current address):</p>
+    <ul class="muted">${c.examples.map(x => `<li>${esc(x.name)}: <code>${esc(x.url)}</code></li>`).join("")}</ul>`;
+}
+async function checkCustom() {
+  const btn = $("#cubtn"), msg = $("#cumsg");
+  const base_url = $("#cuurl").value.trim(), key = $("#cukey").value.trim(), model = $("#cumodel").value.trim();
+  if (!base_url) { msg.innerHTML = '<span class="err">Type the address first.</span>'; return; }
+  busy(btn, "Testing…");
+  const r = await api("/api/brain/custom", { base_url, key, model });
+  done(btn);
+  if (r.ok) {
+    await refresh();
+    msg.innerHTML = `<span class="ok">✓ Works (${esc(r.model)})</span>` + (r.tools ? "" :
+      `<br><span class="err">This model can't use tools, so Miles can chat but can't save reminders, bills or notes. Pick another model for the full thing.</span>`);
+    setTimeout(() => go(2), r.tools ? 700 : 4000);
+  } else msg.innerHTML = `<span class="err">${esc(r.error)}</span>`;
+}
 async function checkKey(provider) {
   const key = $("#key").value.trim(), btn = $("#keybtn");
   if (!key) { $("#keymsg").innerHTML = '<span class="err">Paste the key first.</span>'; return; }

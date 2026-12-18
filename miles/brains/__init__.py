@@ -2,7 +2,7 @@
 
 from .. import config
 from .base import Brain, BrainError
-from . import anthropic_api, cli, gemini_api, groq, openai_api
+from . import anthropic_api, cli, custom_api, gemini_api, groq, openai_api
 
 # What the setup page offers, in order. key: which secret it needs.
 CHOICES = [
@@ -24,6 +24,12 @@ CHOICES = [
      "group": "Pay as you go (API key)",
      "blurb": "Pay per use. Create a key at platform.openai.com.",
      "key_url": "https://platform.openai.com/api-keys"},
+    {"type": "custom", "name": custom_api.LABEL, "key": "custom_key",
+     "group": "Pay as you go (API key)", "custom": True,
+     "blurb": "OpenRouter, Groq, Together, Alibaba, a local Ollama or any other provider that works like OpenAI. "
+              "You type its address, key and model name.",
+     "privacy": custom_api.PRIVACY_NOTE, "limits": custom_api.LIMITS_NOTE,
+     "examples": custom_api.EXAMPLES},
 ]
 
 # Not offered on the setup page yet: Gemini CLI hasn't been tested end to end (see brains/cli.py).
@@ -48,6 +54,11 @@ def make(brain_type=None):
         return anthropic_api.AnthropicApi(s.get("anthropic_key", ""), models.get("anthropic"))
     if t == "openai":
         return openai_api.OpenAiApi(s.get("openai_key", ""), models.get("openai"))
+    if t == "custom":
+        base = (cfg.get("custom") or {}).get("base_url", "")
+        if not base:
+            raise BrainError("The other AI provider isn't set up yet. Open Miles's settings page and enter its address.")
+        return custom_api.CustomApi(s.get("custom_key", ""), models.get("custom"), base)
     if t == "claude_code":
         return cli.ClaudeCode(models.get("claude_code", ""))
     if t == "gemini_cli":
@@ -61,6 +72,17 @@ def check_key(provider, key):
     config.set_secret(SECRET_FOR[provider], key.strip())
     config.update(models={provider: model})
     return model
+
+
+def check_custom(base_url, key, model):
+    """Test an OpenAI-compatible provider with one tiny chat call; only a working setup is saved.
+    Returns {'model', 'tools', 'base_url'}."""
+    saved = (config.load().get("custom") or {}).get("base_url", "")
+    r = custom_api.check(base_url, key, model, config.secret("custom_key"), saved)
+    config.set_secret("custom_key", r.pop("key"))
+    config.update(custom={"base_url": r["base_url"]}, models={"custom": r["model"]})
+    custom_api.forget_limits()
+    return r
 
 
 def check_cli(brain_type):
@@ -82,7 +104,7 @@ def check_voice_key(key):
 
 def voice_source():
     t = transcriber()
-    return "" if t is None else getattr(t, "label", "").split(" ")[0]
+    return "" if t is None else getattr(t, "voice_name", "") or getattr(t, "label", "").split(" ")[0]
 
 
 def eyes():
@@ -94,9 +116,16 @@ def eyes():
     makers = {"gemini": lambda: gemini_api.GeminiApi(s["gemini_key"], models.get("gemini")),
               "openai": lambda: openai_api.OpenAiApi(s["openai_key"], models.get("openai")),
               "anthropic": lambda: anthropic_api.AnthropicApi(s["anthropic_key"], models.get("anthropic"))}
+    base = (cfg.get("custom") or {}).get("base_url", "")
     order = [cfg["brain"].get("type")] + ["gemini", "openai", "anthropic"]
     for t in order:
-        if t in makers and s.get(SECRET_FOR[t]):
+        if t == "custom":   # skipped once it has refused a photo, so a saved Gemini/OpenAI key can take over
+            if base and custom_api.can_see(base, models.get("custom") or ""):
+                try:
+                    return custom_api.CustomApi(s.get("custom_key", ""), models.get("custom"), base)
+                except BrainError:
+                    continue
+        elif t in makers and s.get(SECRET_FOR[t]):
             return makers[t]()
     return None
 
@@ -111,8 +140,15 @@ def transcriber():
         return gemini_api.GeminiApi(s["gemini_key"], models.get("gemini"))
     if s.get("openai_key"):
         return openai_api.OpenAiApi(s["openai_key"], models.get("openai"))
+    cfg = config.load()
+    base = (cfg.get("custom") or {}).get("base_url", "")
+    if cfg["brain"].get("type") == "custom" and base and custom_api.can_hear(base):
+        try:   # last resort: some providers do offer /audio/transcriptions; if not, the chat message says Groq
+            return custom_api.CustomApi(s.get("custom_key", ""), models.get("custom"), base)
+        except BrainError:
+            return None
     return None
 
 
-__all__ = ["Brain", "BrainError", "CHOICES", "make", "check_key", "check_cli", "check_voice_key", "transcriber",
+__all__ = ["Brain", "BrainError", "CHOICES", "make", "check_key", "check_custom", "check_cli", "check_voice_key", "transcriber",
            "voice_source", "eyes"]
