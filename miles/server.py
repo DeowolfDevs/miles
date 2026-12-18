@@ -582,7 +582,7 @@ This folder is Miles's memory. Every note here is plain text you can read and ed
 - Anything else Miles saves lands here as its own note.
 
 Edit freely: Miles reads these notes fresh every time.
-Tip: in Obsidian, use the graph view to see how people and topics connect.
+Any text editor works. Optional tip: if you use Obsidian, its graph view shows how people and topics connect.
 """
 
 

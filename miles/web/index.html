@@ -56,7 +56,6 @@ code { background: var(--soft); padding: 2px 6px; border-radius: 6px; font-size:
 .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent);
         border-radius: 50%; animation: s 0.8s linear infinite; vertical-align: -2px; margin-right: 6px; }
 @keyframes s { to { transform: rotate(360deg); } }
-.suggest { border: 2px solid var(--accent); }
 pre { background: var(--soft); padding: 10px; border-radius: 10px; overflow: auto; font-size: 12px; max-height: 320px; }
 .hidden { display: none; }
 .hhrow { display: grid; grid-template-columns: 28px 1fr 150px 1.3fr auto; gap: 6px; align-items: center; margin-top: 8px; }
@@ -476,10 +475,10 @@ function renderHome() {
     <div class="row"><button onclick="saveSettings(this)">Save</button><span id="setmsg"></span></div>
   </div>
 
-  <div class="card suggest"><h2>Strongly suggested: see Miles's memory in Obsidian</h2>
-    <p>Everything Miles learns about your family, your people and their birthdays is kept as plain notes. <b>Obsidian</b>
-       (free) turns that folder into a searchable, linked notebook you can read and fix — it's the best way to see
-       and shape what he knows.</p>
+  <div class="card"><h2>Optional: see Miles's memory in Obsidian</h2>
+    <p>Everything Miles learns about your family, your people and their birthdays is kept as plain notes. Miles
+       works fine without anything else; you can open the notes in any text editor. If you'd like a nicer view,
+       <b>Obsidian</b> (free) turns that folder into a searchable, linked notebook you can read and fix.</p>
     <ol>
       <li><a class="btn secondary" href="https://obsidian.md/download" target="_blank" rel="noopener">Download Obsidian ↗</a></li>
       <li>Open it, choose <b>Open folder as vault</b>, and pick this folder:</li>
