@@ -127,6 +127,29 @@ class FamilyTests(unittest.TestCase):
         self.assertEqual(outbox(), [])
 
 
+class TelegramRequestTests(unittest.TestCase):
+    """The real Telegram class (not a fake): long-polling sends Telegram's own timeout and waits longer itself."""
+
+    def test_get_updates_and_pairing_wait(self):
+        from miles import telegram
+        seen = []
+
+        def post(url, body, timeout=None, **kw):
+            seen.append((url.rsplit("/", 1)[1], body, timeout))
+            return {"ok": True, "result": []}
+        with mock.patch("miles.net.post_json", side_effect=post):
+            tg = telegram.Telegram("123:abc")
+            tg.offset = 5
+            self.assertEqual(tg.updates(wait=25), [])
+            tg.skip_backlog()
+            tg.typing(1)
+            self.assertEqual(telegram.wait_for_code(tg, "K7PX2M", seconds=1), (None, None))
+        method, body, http_wait = seen[0]
+        self.assertEqual((method, body["timeout"], body["offset"], http_wait), ("getUpdates", 25, 5, 40))
+        self.assertEqual(seen[1][1], {"offset": -1})
+        self.assertNotIn("timeout", seen[2][1])          # sendChatAction gets no stray field
+
+
 class CalendarTests(unittest.TestCase):
     def setUp(self):
         fresh()

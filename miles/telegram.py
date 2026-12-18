@@ -18,8 +18,10 @@ class Telegram:
     def _url(self, method):
         return f"{API}/bot{self.token}/{method}"
 
-    def call(self, method, timeout=30, **params):
-        r = net.post_json(self._url(method), params, timeout=timeout)
+    def call(self, method, http_timeout=30, **params):
+        """http_timeout: how long to wait for Telegram to answer. (Telegram's own `timeout` parameter, the
+        long-poll wait for getUpdates, goes in **params like any other field.)"""
+        r = net.post_json(self._url(method), params, timeout=http_timeout)
         if not r.get("ok"):
             raise net.HttpError(400, str(r))
         return r["result"]
@@ -31,7 +33,7 @@ class Telegram:
         params = {"timeout": wait, "allowed_updates": ["message"]}
         if self.offset is not None:
             params["offset"] = self.offset
-        return self.call("getUpdates", timeout=wait + 15, **params)
+        return self.call("getUpdates", http_timeout=wait + 15, **params)
 
     def ack(self, update_id):
         """Mark an update handled; Telegram drops it on the next poll."""
@@ -39,7 +41,7 @@ class Telegram:
 
     def skip_backlog(self):
         """Ignore messages that arrived while Miles was off for a long time."""
-        res = self.call("getUpdates", timeout=20, offset=-1)
+        res = self.call("getUpdates", http_timeout=20, offset=-1)
         if res:
             self.offset = res[-1]["update_id"] + 1
 
@@ -78,7 +80,7 @@ class Telegram:
 
     def typing(self, chat_id):
         try:
-            self.call("sendChatAction", timeout=10, chat_id=chat_id, action="typing")
+            self.call("sendChatAction", http_timeout=10, chat_id=chat_id, action="typing")
         except Exception:
             pass
 
@@ -124,7 +126,7 @@ def wait_for_code(tg, code, seconds=50):
             m = u.get("message") or {}
             if m.get("from") and _code_in(m.get("text") or "", code):
                 try:
-                    tg.call("getUpdates", timeout=15, offset=tg.offset)   # confirm, so it isn't seen again
+                    tg.call("getUpdates", http_timeout=15, offset=tg.offset)   # confirm, so it isn't seen again
                 except Exception:
                     pass
                 return m["from"], m["chat"]["id"]

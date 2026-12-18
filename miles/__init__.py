@@ -5,5 +5,5 @@ the road. Pick any brain (Gemini, Claude, OpenAI); Miles keeps the family calend
 lists and road expenses, and runs on its own on a home computer.
 """
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 APP_NAME = "Miles"
