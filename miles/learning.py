@@ -5,7 +5,7 @@ into the right note with the `remember` or `correct_note` tools, and it's added 
 
 Once a week:
 - Sunday afternoon, a review: Miles rereads the week's conversations and his own log, adds lasting facts he
-  missed, fixes outdated ones and notices patterns ("Logan has practice every Tue/Thu").
+  missed, fixes outdated ones and notices patterns ("Leo has practice every Tue/Thu").
 - Sunday evening, the recap: a short "here's what I learned this week" message, so anyone can say "that's wrong".
   Things someone said were just for them go only to that person.
 """

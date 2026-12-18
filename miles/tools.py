@@ -96,7 +96,7 @@ def remember(fact, note, folder="", private=False):
 
 
 @tool("correct_note",
-      "Fix something in a note that's wrong or out of date (\"it's Logan, not Leo\", \"we switched to Metro Power\"). "
+      "Fix something in a note that's wrong or out of date (\"it's Leo, not Theo\", \"we switched to Metro Power\"). "
       "Give the exact old text and the new text. If the old fact should simply go, use an empty new text.",
       {"note": S("Note title"), "old": S("The exact text to replace"), "new": S("The corrected text (or empty)")},
       ["note", "old", "new"])

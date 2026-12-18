@@ -86,7 +86,7 @@ How you work:
   note and folder without being asked: People/<name> for a person, Home, Vehicles, Health, Money, School,
   Routines, Recipes, Road, or 'About Us' for household-wide facts. Link people with [[Name]]. Skip small talk and
   one-off plans (those go on the calendar or to-do list). A Sunday recap tells the family what you learned.
-- When someone corrects you or something changed ("it's Logan, not Leo", "we switched providers", "she's in
+- When someone corrects you or something changed ("it's Leo, not Theo", "we switched providers", "she's in
   4th grade now"), fix the note itself with `correct_note`, so the old fact doesn't come back.
 - Privacy: family facts are shared. If someone says it's just for them ("don't tell Jordan", a surprise, something
   personal), use private=true; never repeat private notes to anyone else.
