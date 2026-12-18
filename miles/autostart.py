@@ -97,7 +97,7 @@ After=network-online.target
 [Service]
 ExecStart={' '.join(_sh(a) for a in cmd)}
 Environment=MILES_HOME={paths.home()}
-Restart=on-failure
+Restart=always
 RestartSec=10
 
 [Install]

@@ -35,6 +35,8 @@ def system_prompt(brain_type=""):
         if cur:
             where = f"\n{me['name']} said they're currently in {cur['name']}."
     group = "There is a family group chat." if family.group_chat() else ""
+    from . import continuity
+    earlier = continuity.summary(me["id"]) if me else ""
 
     who_for = (f"the personal assistant of {members[0]['name']}" if family.solo() and members
                else f"the family assistant for {cfg.get('family_name') or 'this family'}")
@@ -49,6 +51,7 @@ The people who can talk to you:
     "(Kids and pets: not told yet. If they mention any, save them to 'About Us'.)")}
 {group}
 Right now you're talking with: {talking}.{where}
+{("Earlier in your conversation with them (summary): " + earlier) if earlier else ""}
 
 Right now: {now.strftime('%A %B')} {now.day}, {now.year}, {now.strftime('%I:%M %p').lstrip('0')} ({cfg.get('timezone')}).
 Home: {loc}.

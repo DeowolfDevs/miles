@@ -15,7 +15,10 @@ import threading
 import time
 from datetime import datetime
 
-from . import bills, brains, cal, clock, config, db, expenses, family, lists, people, tools, web
+import json
+import os
+
+from . import bills, brains, cal, clock, config, continuity, db, expenses, family, lists, people, tools, web
 from .telegram import Telegram
 
 log = logging.getLogger("miles")
@@ -68,6 +71,7 @@ class Assistant:
         self.tg = None
         self.threads = []
         self.started = time.time()
+        self.beats = {"telegram": time.time(), "scheduler": time.time()}   # watchdog heartbeats
 
     # --- lifecycle ---------------------------------------------------------
 
@@ -89,15 +93,41 @@ class Assistant:
         except Exception as e:
             _err(f"Telegram: {e}")
         self.tg.set_commands(COMMANDS)
+        self._resume_interrupted()
         for target, name in ((self._poll_loop, "telegram"), (self._schedule_loop, "scheduler")):
             t = threading.Thread(target=target, name=name, daemon=True)
             t.start()
             self.threads.append(t)
+        threading.Thread(target=self._watchdog, name="watchdog", daemon=True).start()
         log.info("Miles started")
         return True
 
     def shutdown(self):
         self.stop.set()
+
+    def _resume_interrupted(self):
+        """A reply that was in progress when Miles stopped: say so, instead of going silent."""
+        for row in db.query("SELECT key, value FROM kv WHERE key LIKE 'working:%' AND value IS NOT NULL"):
+            try:
+                w = json.loads(row["value"])
+            except ValueError:
+                w = {}
+            db.put(row["key"], None)
+            if w.get("chat") and time.time() - w.get("ts", 0) < 6 * 3600:
+                db.enqueue("I restarted while I was working on your last message. Could you send it again?", w["chat"])
+
+    WATCHDOG_STALE = 300     # seconds without a heartbeat before a loop counts as stuck
+
+    def _watchdog(self):
+        """If the Telegram or scheduler loop dies or hangs, exit so the service manager starts Miles fresh."""
+        while not self.stop.wait(60):
+            stuck = [n for n, t in zip(("telegram", "scheduler"), self.threads) if not t.is_alive()]
+            stuck += [n for n, ts in self.beats.items() if time.time() - ts > self.WATCHDOG_STALE]
+            if stuck and not self.stop.is_set():
+                log.error("watchdog: %s stuck or stopped; restarting Miles", ", ".join(sorted(set(stuck))))
+                _err(f"Restarted itself ({', '.join(sorted(set(stuck)))} stopped responding)")
+                logging.shutdown()
+                os._exit(3)
 
     def _known_chat(self, chat):
         return family.is_member(chat) or (chat is not None and chat == family.group_chat())
@@ -162,6 +192,7 @@ class Assistant:
     def _poll_loop(self):
         backoff = 2
         while not self.stop.is_set():
+            self.beats["telegram"] = time.time()
             try:
                 batch = self.tg.updates(wait=25)
                 db.put("last_poll", time.time())
@@ -271,6 +302,7 @@ class Assistant:
             self.say(chat, link_text(sender))
         elif cmd == "forget":
             db.clear_messages(sender)
+            continuity.forget(sender)
             self.say(chat, "Our chat history is cleared. Notes, the calendar, bills and lists are untouched.")
         elif cmd == "status":
             self.say(chat, status_text())
@@ -345,8 +377,9 @@ class Assistant:
                 typing.wait(4.5)
 
         threading.Thread(target=keep_typing, daemon=True).start()
+        db.put(f"working:{sender}", json.dumps({"chat": chat, "ts": time.time()}))   # cleared once answered
         try:
-            history = db.recent_messages(16, sender)
+            history = db.recent_messages(continuity.KEEP_RECENT, sender)
             answer = brains.make().reply(history, text)
         except brains.BrainError as e:
             answer = f"⚠️ {e}"
@@ -360,12 +393,15 @@ class Assistant:
         if not answer.startswith("⚠️"):
             db.add_message("user", text, sender)
             db.add_message("assistant", answer, sender)
+            continuity.maybe_fold(sender)
         self.say(chat, answer or "…")
+        db.put(f"working:{sender}", None)
 
     # --- scheduler ---------------------------------------------------------
 
     def _schedule_loop(self):
         while not self.stop.is_set():
+            self.beats["scheduler"] = time.time()
             try:
                 self.run_due()
                 self.flush_outbox()
@@ -475,6 +511,9 @@ class Assistant:
         if hm >= bl.get("time", "08:00"):
             self._bill_reminders(now, bl.get("remind_days", [3, 1, 0]))
         self._weekly_learning(now)
+        if hm >= "03:30" and not db.already_sent(f"backup:{today}"):
+            db.mark_sent(f"backup:{today}", today)
+            threading.Thread(target=nightly_backup, args=(today,), name="backup", daemon=True).start()
 
     def _weekly_learning(self, now):
         """Sunday: review the week (afternoon), then tell the family what Miles learned (evening)."""
@@ -529,6 +568,26 @@ class Assistant:
         if any(r["in"] >= 3 for _, r in due):
             lines.append("Want gift ideas or a message drafted? Just ask.")
         db.mark_and_enqueue([k for k, _ in due], today.isoformat(), "\n".join(lines))
+
+
+BACKUPS_KEPT = 14
+
+
+def nightly_backup(day):
+    """Notes, settings and the database (no keys or passwords) into <Miles folder>/backups, two weeks kept."""
+    from . import paths
+    from .server import backup_zip
+    try:
+        d = paths.home() / "backups"
+        d.mkdir(exist_ok=True)
+        tmp = d / f"miles-{day}.zip.tmp"
+        tmp.write_bytes(backup_zip())
+        tmp.replace(d / f"miles-{day}.zip")
+        for old in sorted(d.glob("miles-*.zip"))[:-BACKUPS_KEPT]:
+            old.unlink()
+    except Exception as e:
+        log.warning("nightly backup failed: %s", e)
+        _err(f"Nightly backup: {e}")
 
 
 def _plus_hours(hm, hours):

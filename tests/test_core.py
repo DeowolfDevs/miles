@@ -159,7 +159,7 @@ class DeliveryTests(unittest.TestCase):
         with mock.patch("miles.brains.make") as make:
             make.return_value.task.side_effect = lambda t: calls.append(t) or "done"
             with mock.patch("threading.Thread") as T:   # run the task inline
-                T.side_effect = lambda target, args=(), daemon=None: mock.Mock(start=lambda: target(*args))
+                T.side_effect = lambda target, args=(), **kw: mock.Mock(start=lambda: target(*args))
                 a.run_due(); a.run_due()
         self.assertEqual(calls, ["summarize"])
         self.assertEqual(a.sent, ["done"])
