@@ -810,7 +810,11 @@ function pageSettings() {
       <ol class="muted" style="padding-left:18px;font-size:14px"><li>On a computer (or “Desktop site” in your phone's browser) open <a href="https://calendar.google.com/calendar/r/settings" target="_blank" rel="noopener">Calendar settings</a>.</li>
         <li>Click your calendar under <b>Settings for my calendars</b> → <b>Integrate calendar</b>.</li><li>Copy <b>Secret address in iCal format</b> and paste it here.</li></ol>
       <div style="display:grid;gap:8px"><input id="me-cal" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autocomplete="off"><button class="primary" onclick="connCal(this)">Connect calendar</button></div>`}
-      <p class="muted" style="font-size:13px;margin-top:14px">This is ${esc(D.me.name)}'s private page. Send /link to Miles to get the link again.</p></section></div>`;
+      <p class="muted" style="font-size:13px;margin-top:14px">This is ${esc(D.me.name)}'s private page. Send /link to Miles to get the link again.</p></section></div>
+    ${D.can_admin ? `<section class="card" style="margin-top:16px"><div class="head"><h2>${I("settings")}Miles settings</h2></div>
+      <p class="muted" style="font-size:14px;margin:0 0 12px">Fix names and family details, add or remove people, change the AI, install photos (Immich)
+        and documents (Paperless), and look after Miles. Opens in a new tab.</p>
+      <a class="btn primary" href="${BASE}admin" target="_blank" rel="noopener">${I("settings", "sm")}Open Miles settings</a></section>` : ""}`;
 }
 async function connMail(btn) { btn.disabled = true; btn.textContent = "Checking with Gmail…"; const r = await api("account/mail", { email: $("#me-email").value, password: $("#me-pw").value }); btn.disabled = false; btn.textContent = "Connect Gmail"; if (r.ok) { toast("Gmail connected"); load(); } }
 async function connCal(btn) { btn.disabled = true; btn.textContent = "Reading your calendar…"; const r = await api("account/calendar", { url: $("#me-cal").value }); btn.disabled = false; btn.textContent = "Connect calendar"; if (r.ok) { toast(`Calendar connected (${r.events} events)`); load(); } }

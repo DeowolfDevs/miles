@@ -491,7 +491,7 @@ function renderHome() {
   <div class="card"><h2>Settings</h2>
     <div class="row">
       <button class="secondary" onclick="go(1)">Change brain</button>
-      <button class="secondary" onclick="go(4)">Family details & personality</button>
+      <button class="secondary" onclick="go(4)">Edit names, kids & details</button>
       <button class="secondary" onclick="go(2)">Telegram bot</button>
     </div></div>
 
@@ -593,6 +593,7 @@ function familyCard() {
   return `<div class="card"><h2>${ms.length > 1 ? "Family" : "People"}</h2>
     ${ms.map(m => `<div class="row" style="margin-top:6px"><b style="flex:1">${esc(m.name)}</b>
       <span class="muted">${ROLE[m.role] || "Family"}${m.username ? " · @" + esc(m.username) : ""}</span>
+      <button class="secondary" onclick="renameMember(${m.id})">Rename</button>
       ${ms.length > 1 ? `<button class="secondary" onclick="removeMember(${m.id})">Remove</button>` : ""}</div>`).join("")}
     <p class="muted" style="margin-top:12px">${S.config.group_chat ? "✓ Family group chat connected." :
       "Optional: make a Telegram group with your family, add @" + esc(S.config.bot_username) + " to it and send /familychat there."}</p>
@@ -620,6 +621,14 @@ function renderAdding() {
     <div class="row"><button class="secondary" onclick="cancelAdd()">Cancel</button></div></div>`;
 }
 async function cancelAdd() { adding = null; await cancelPairing(); await refresh(); renderHome(); }
+async function renameMember(id) {
+  const m = S.config.members.find(x => x.id === id);
+  const name = prompt(`New name for ${m.name}:`, m.name);
+  if (!name || !name.trim() || name.trim() === m.name) return;
+  const r = await api("/api/member/rename", { id, name: name.trim() });
+  if (!r.ok) alert(r.error);
+  await refresh(); renderHome();
+}
 async function removeMember(id) {
   const m = S.config.members.find(x => x.id === id);
   if (!confirm(`Remove ${m.name}? Miles will stop answering them. Shared calendar, bills and lists stay.`)) return;

@@ -214,6 +214,7 @@ def page_data(me):
         "online": bool(last) and time.time() - float(last) < 300,
         "pets": [h["name"] for h in family.household() if h["kind"] == "pet"],
         "me": {"name": me["name"], "role": me.get("role"), "key": f"m{me['id']}"},
+        "can_admin": me.get("role") != "roommate",
         "family": cfg.get("family_name") or "", "assistant": cfg.get("assistant_name") or "Miles",
         "members": [m["name"] for m in family.members()],
         "today": today.isoformat(), "bills": bl, "paid": paid, "events": events, "dates": dates, "lists": lst,
@@ -422,6 +423,13 @@ def make_handler(port):
                                   "text/calendar; charset=utf-8")
             if rest == "api/data":
                 return self._send(200, page_data(me))
+            if rest == "admin":
+                if me.get("role") == "roommate":
+                    return self._send(403, b"Only the household's main people can open Miles's settings.",
+                                      "text/plain; charset=utf-8")
+                key = config.control_key()
+                port = config.load().get("control_port", 47825)
+                return self._send(303, b"", "text/plain", {"Location": f"http://{_state['ip']}:{port}/?k={key}"})
             if rest.startswith("photo/"):
                 from . import photos
                 try:

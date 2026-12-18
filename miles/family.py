@@ -49,9 +49,15 @@ def by_name(name):
 
 
 def add(uid, name, role="other", username=""):
-    ms = [m for m in members() if m["id"] != uid]
-    ms.append({"id": uid, "name": (name or "").strip()[:40] or "Family member",
-               "role": role if role in ROLES else "other", "username": username or ""})
+    """Add someone, or update them in place (keeping their position: the first person set Miles up)."""
+    entry = {"id": uid, "name": (name or "").strip()[:40] or "Family member",
+             "role": role if role in ROLES else "other", "username": username or ""}
+    ms = members()
+    idx = next((i for i, m in enumerate(ms) if m["id"] == uid), None)
+    if idx is None:
+        ms.append(entry)
+    else:
+        ms[idx] = entry
     tg = config.load()["telegram"]
     config.update(telegram=dict(tg, members=ms))
 

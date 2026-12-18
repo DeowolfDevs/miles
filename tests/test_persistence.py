@@ -111,6 +111,32 @@ class PersistenceTests(unittest.TestCase):
         self.assertIn("config.json", names)
         self.assertNotIn("secrets.json", names)
 
+    def test_rename_fixes_typos_and_keeps_private_notes(self):
+        from miles import config, notes, server
+        family.set_speaker(ALEX)
+        try:
+            from miles import tools
+            tools.call("remember", {"fact": "Ring size 7", "note": "Gift plans", "private": True})
+        finally:
+            family.set_speaker(None)
+        config.update(owner_name="Alex", setup_complete=True)
+        server.rename_member(family.member(ALEX), "Alix")
+        self.assertEqual(family.member(ALEX)["name"], "Alix")
+        self.assertEqual(config.load()["owner_name"], "Alix")
+        family.set_speaker(ALEX)
+        try:
+            self.assertIn("Ring size 7", tools.call("read_note", {"title": "Gift plans"}))   # still theirs
+        finally:
+            family.set_speaker(None)
+        server.profile({"owner_name": "Alex", "timezone": "America/Chicago"})            # fixed back via the form
+        self.assertEqual(family.member(ALEX)["name"], "Alex")
+
+    def test_dashboard_settings_link(self):
+        from miles import config, pages
+        self.assertTrue(pages.page_data(family.member(ALEX))["can_admin"])
+        family.add(303, "Sam", "roommate")
+        self.assertFalse(pages.page_data(family.member(303))["can_admin"])
+
     def test_service_restarts_after_any_exit(self):
         import inspect
         from miles import autostart

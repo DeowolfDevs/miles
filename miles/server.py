@@ -361,7 +361,7 @@ def route(app, path, b):
         m = family.member(int(b.get("id") or 0))
         if not m or not (b.get("name") or "").strip():
             return {"ok": False, "error": "Type a name."}
-        family.add(m["id"], b["name"], b.get("role") or m.get("role"), m.get("username", ""))
+        rename_member(m, b["name"], b.get("role"))
         return {"ok": True}
     if path in ("/api/accounts/mail", "/api/accounts/calendar"):
         uid = int(b.get("id") or 0)
@@ -457,6 +457,19 @@ def route(app, path, b):
     return None
 
 
+def rename_member(m, name, role=None):
+    """Fix a person's name (typos): their private notes and the setup name follow."""
+    old = m["name"]
+    family.add(m["id"], name, role or m.get("role"), m.get("username", ""))
+    new = family.member(m["id"])["name"]
+    src, dst = paths.notes_dir() / notes.private_folder(old), paths.notes_dir() / notes.private_folder(new)
+    if src.exists() and not dst.exists():
+        src.rename(dst)
+    if (config.load().get("owner_name") or "").strip().lower() == old.strip().lower():
+        config.update(owner_name=new)
+    return new
+
+
 def profile(b):
     changes = {}
     for k in ("owner_name", "assistant_name", "family_name"):
@@ -470,6 +483,11 @@ def profile(b):
         t = str(b["briefing"].get("time", "07:30"))
         changes["briefing"] = {"enabled": bool(b["briefing"].get("enabled", True)),
                                "time": t if len(t) == 5 and t[2] == ":" else "07:30"}
+    me = family.members()[0] if family.members() else None
+    new_owner = (b.get("owner_name") or "").strip()[:40]
+    if me and new_owner and config.load().get("setup_complete") and new_owner != me["name"] \
+            and (config.load().get("owner_name") or me["name"]) == me["name"]:
+        rename_member(me, new_owner)       # fixing your own name in the details form renames you everywhere
     if isinstance(b.get("is_driver"), bool) and family.members():
         me = family.members()[0]
         if b["is_driver"]:
