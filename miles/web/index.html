@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Miles</title>
+<style>
+:root {
+  --bg: #f6f3ee; --card: #ffffff; --ink: #1d1b19; --muted: #6b655d; --line: #e4ded4;
+  --accent: #3b5bdb; --accent-ink: #ffffff; --ok: #2b8a3e; --warn: #c2410c; --soft: #eef1fd;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #15140f; --card: #1f1d18; --ink: #f1ede6; --muted: #a39b8f; --line: #36322b;
+          --accent: #7b93f5; --accent-ink: #0d0c0a; --ok: #69db7c; --warn: #ffa94d; --soft: #23283d; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+       font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 28px 16px 60px; }
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.logo { width: 40px; height: 40px; border-radius: 10px; background: var(--accent); color: var(--accent-ink);
+        display: grid; place-items: center; font-weight: 700; font-size: 20px; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 20px; margin: 0 0 6px; }
+p { margin: 6px 0 12px; }
+.muted { color: var(--muted); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-bottom: 14px; }
+.steps { display: flex; gap: 6px; margin-bottom: 16px; }
+.steps span { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
+.steps span.done { background: var(--accent); }
+button, .btn { font: inherit; border: 0; border-radius: 10px; padding: 11px 18px; cursor: pointer;
+               background: var(--accent); color: var(--accent-ink); font-weight: 600; text-decoration: none;
+               display: inline-block; }
+button.secondary, .btn.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+button:disabled { opacity: .55; cursor: default; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+input, select { font: inherit; width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line);
+                background: var(--bg); color: var(--ink); }
+label { display: block; font-weight: 600; margin: 14px 0 6px; }
+.choice { display: block; width: 100%; text-align: left; background: var(--card); color: var(--ink);
+          border: 2px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 10px; font-weight: 400; }
+.choice.sel { border-color: var(--accent); background: var(--soft); }
+.choice b { display: block; }
+.tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 99px;
+       background: var(--accent); color: var(--accent-ink); margin-left: 6px; vertical-align: 2px; }
+.ok { color: var(--ok); font-weight: 600; }
+.err { color: var(--warn); font-weight: 600; }
+ol { padding-left: 22px; margin: 8px 0; }
+li { margin: 4px 0; }
+code { background: var(--soft); padding: 2px 6px; border-radius: 6px; font-size: 14px; word-break: break-all; }
+.cmd { display: flex; gap: 8px; align-items: center; background: var(--soft); border-radius: 10px; padding: 8px 10px; }
+.cmd code { background: none; flex: 1; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stat { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.stat small { display: block; color: var(--muted); }
+.spin { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent);
+        border-radius: 50%; animation: s 0.8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+@keyframes s { to { transform: rotate(360deg); } }
+.suggest { border: 2px solid var(--accent); }
+pre { background: var(--soft); padding: 10px; border-radius: 10px; overflow: auto; font-size: 12px; max-height: 320px; }
+.hidden { display: none; }
+.hhrow { display: grid; grid-template-columns: 28px 1fr 150px 1.3fr auto; gap: 6px; align-items: center; margin-top: 8px; }
+.hhkind { font-size: 20px; text-align: center; }
+@media (max-width: 560px) { .hhrow { grid-template-columns: 28px 1fr auto; } .hhrow input[type=date], .hhrow input:nth-of-type(3) { grid-column: 2 / 3; } }
+@media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
+a { color: var(--accent); }
+.qr { display: inline-block; background: #fff; padding: 10px; border-radius: 12px; line-height: 0; }
+.qr svg { width: 100%; height: auto; display: block; }
+.qrbox { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+.qrbox .qr { width: 200px; }
+.qrsmall { width: 120px !important; }
+</style>
+<!-- QRCODE_LIB -->
+</head>
+<body>
+<main>
+  <header><div class="logo">M</div><div><h1 id="title">Miles</h1><div class="muted" id="subtitle">Your family assistant</div></div></header>
+  <div class="steps" id="steps"></div>
+  <div id="view"></div>
+</main>
+<script>
+"use strict";
+let S = null;            // server state
+let step = 0;            // wizard step
+let pickedBrain = null;
+let showAdvanced = false;   // the Claude subscription choice needs PowerShell, so it's tucked away
+const STEPS = ["welcome", "brain", "telegram", "connect", "you", "accounts", "finish"];
+const $ = (sel) => document.querySelector(sel);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function api(path, body) {
+  const opts = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "X-Miles": "1" },
+                                          body: JSON.stringify(body) };
+  const r = await fetch(path, opts);
+  if (r.status === 401 || r.status === 403) { location.reload(); throw new Error("locked"); }
+  return r.json();
+}
+async function refresh() { S = await api("/api/state"); return S; }
+
+function qrSvg(text) {
+  if (typeof qrcode !== "function") return "";
+  try { const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0 }); }
+  catch (e) { return ""; }
+}
+function qrBlock(text, caption, small) {
+  const svg = qrSvg(text);
+  return svg ? `<div class="qrbox"><div class="qr${small ? " qrsmall" : ""}">${svg}</div><div style="flex:1;min-width:180px">${caption}</div></div>` : "";
+}
+function busy(btn, text) { btn.disabled = true; btn.dataset.label = btn.innerHTML; btn.innerHTML = `<span class="spin"></span>${text}`; }
+function done(btn) { btn.disabled = false; btn.innerHTML = btn.dataset.label; }
+function copy(text, btn) { navigator.clipboard.writeText(text).then(() => { btn.textContent = "Copied"; setTimeout(() => btn.textContent = "Copy", 1500); }); }
+
+function progress() {
+  const el = $("#steps");
+  if (S.config.setup_complete && step < 0) { el.innerHTML = ""; return; }
+  el.innerHTML = STEPS.map((_, i) => `<span class="${i <= step ? "done" : ""}"></span>`).join("");
+}
+function go(n) { if (STEPS[step] === "connect" && STEPS[n] !== "connect") cancelPairing(); step = n; render(); window.scrollTo(0, 0); }
+
+function render() {
+  progress();
+  $("#title").textContent = S.config.assistant_name || "Miles";
+  if (step < 0) return renderHome();
+  ({ welcome: renderWelcome, brain: renderBrain, telegram: renderTelegram, connect: renderConnect,
+     you: renderYou, accounts: renderAccounts, finish: renderFinish })[STEPS[step]]();
+}
+
+// ---------------------------------------------------------------- wizard
+function renderWelcome() {
+  $("#view").innerHTML = `
+  <div class="card">
+    <h2>Let's set up your family assistant</h2>
+    <p>Miles lives on this computer and talks to your family through Telegram. He keeps the family calendar,
+       reminds you about bills, keeps the shopping list, logs road expenses from receipt photos and checks the
+       weather on your route.</p>
+    <p class="muted">About 5 minutes. You'll need Telegram on your phone. You can add your partner afterwards.</p>
+    <div class="row"><button onclick="go(1)">Get started</button></div>
+  </div>`;
+}
+
+function renderBrain() {
+  const cur = pickedBrain || S.config.brain || "gemini";
+  pickedBrain = cur;
+  const advanced = c0 => c0.type === "claude_code";
+  const shown = S.choices.filter(c0 => !advanced(c0) || showAdvanced || cur === c0.type);
+  const cards = shown.map((c, i, arr) => `
+    ${c.group && (i === 0 || arr[i - 1].group !== c.group) ? `<div class="muted" style="font-weight:700;margin:14px 0 6px">${esc(c.group)}</div>` : ""}
+    <button class="choice ${c.type === cur ? "sel" : ""}" onclick="pickedBrain='${c.type}';renderBrain()">
+      <b>${esc(c.name)}${c.recommended ? '<span class="tag">Recommended</span>' : ""}</b>
+      <span class="muted">${esc(c.blurb)}</span></button>`).join("");
+  const c = S.choices.find(x => x.type === cur);
+  let detail;
+  if (c.key) {
+    const have = S.config.keys[c.key];
+    detail = `
+      <ol>
+        <li><a class="btn secondary" href="${c.key_url}" target="_blank" rel="noopener">Get your key ↗</a>
+            ${c.type === "gemini" ? '<span class="muted">Sign in with Google, click <b>Create API key</b>, copy it.</span>' : ""}</li>
+        <li>Paste it here:</li>
+      </ol>
+      <input id="key" placeholder="${have ? "Saved: " + esc(have) + " — paste a new one to replace" : "Paste your key"}" autocomplete="off">
+      <div class="row"><button id="keybtn" onclick="checkKey('${c.type}')">Check key${S.config.setup_complete && S.config.brain && S.config.brain !== c.type ? " & switch" : ""}</button>
+        ${have && S.config.brain === c.type ? '<button class="secondary" onclick="go(2)">Keep current key →</button>' : ""}
+        <span id="keymsg"></span></div>`;
+  } else {
+    const cmd = S.os === "win32" ? c.install.win : c.install.unix;
+    const bin = c.type === "claude_code" ? "claude" : "gemini";
+    detail = `
+      <p>${c.installed ? '<span class="ok">✓ Installed on this computer.</span>' : "Not installed yet. Open a terminal" +
+         (S.os === "win32" ? " (PowerShell)" : "") + " and run:"}</p>
+      ${c.installed ? "" : `<div class="cmd"><code>${esc(cmd)}</code><button class="secondary" onclick="copy(${esc(JSON.stringify(cmd))}, this)">Copy</button></div>`}
+      <p>Then run <code>${bin}</code> once in the terminal and sign in. Come back and press Check.</p>
+      <div class="row"><button id="clibtn" onclick="checkCli('${c.type}')">Check</button><span id="climsg"></span></div>`;
+  }
+  $("#view").innerHTML = `
+  <div class="card"><h2>Choose Miles's brain</h2>
+    <p class="muted">The AI that does the thinking. You can change it any time.</p>${cards}
+    ${showAdvanced || cur === "claude_code" ? "" : `<p style="margin-top:12px"><a href="#" onclick="showAdvanced=true;renderBrain();return false">More options ▸</a>
+      <span class="muted">use a Claude Pro/Max subscription you already pay for (needs a few typed commands)</span></p>`}</div>
+  <div class="card">${detail}</div>
+  <div class="row"><button class="secondary" onclick="go(0)">← Back</button></div>`;
+}
+
+async function checkKey(provider) {
+  const key = $("#key").value.trim(), btn = $("#keybtn");
+  if (!key) { $("#keymsg").innerHTML = '<span class="err">Paste the key first.</span>'; return; }
+  busy(btn, "Checking…");
+  const r = await api("/api/brain/key", { provider, key });
+  done(btn);
+  if (r.ok) { await refresh(); $("#keymsg").innerHTML = `<span class="ok">✓ Works (${esc(r.model)})</span>`; setTimeout(() => go(2), 700); }
+  else $("#keymsg").innerHTML = `<span class="err">${esc(r.error)}</span>`;
+}
+async function checkCli(type) {
+  const btn = $("#clibtn");
+  busy(btn, "Checking… (up to a minute)");
+  const r = await api("/api/brain/cli", { type });
+  done(btn);
+  await refresh();
+  if (r.ok) { $("#climsg").innerHTML = '<span class="ok">✓ Signed in and working</span>'; setTimeout(() => go(2), 700); }
+  else $("#climsg").innerHTML = `<span class="err">${esc(r.error)}</span>`;
+}
+
+function renderTelegram() {
+  const bot = S.config.bot_username;
+  $("#view").innerHTML = `
+  <div class="card"><h2>Give Miles a Telegram account</h2>
+    <p class="muted">Telegram lets anyone make a "bot" — that's how Miles messages you. It's free.</p>
+    <p><b>Do this part on this computer</b>, so you can copy the bot's key straight into this page:</p>
+    <ol>
+      <li><a class="btn secondary" href="https://web.telegram.org/k/" target="_blank" rel="noopener">Open Telegram Web ↗</a>
+          <span class="muted">It shows a QR code. On your phone: Telegram → <b>Settings → Devices → Link Desktop Device</b>, and scan it.
+          (Already have Telegram on this computer? Use that instead.)</span></li>
+      <li><a class="btn secondary" href="https://web.telegram.org/k/#@BotFather" target="_blank" rel="noopener">Open BotFather ↗</a>
+          <span class="muted">(Telegram's official bot maker, with a blue check mark) and press <b>Start</b></span></li>
+      <li>Send it <code>/newbot</code></li>
+      <li>Give it a name (e.g. <i>${esc(S.config.assistant_name || "Miles")}</i>), then a username ending in <code>bot</code>
+          (e.g. <i>${esc((S.config.owner_name || "my").toLowerCase().replace(/[^a-z0-9]/g, ""))}_miles_bot</i>)</li>
+      <li>BotFather replies with a long key (a "token") like <code>123456789:AAH…</code>. Click it to copy, and paste it here:</li>
+    </ol>
+    <input id="tok" placeholder="${bot ? "Connected to @" + esc(bot) + " — paste a new token to change" : "Paste the token"}" autocomplete="off">
+    <div class="row"><button id="tokbtn" onclick="checkToken()">Connect</button>
+      ${bot ? '<button class="secondary" onclick="go(3)">Keep @' + esc(bot) + " →</button>" : ""}<span id="tokmsg"></span></div>
+  </div>
+  <div class="row"><button class="secondary" onclick="go(1)">← Back</button></div>`;
+}
+async function checkToken() {
+  const token = $("#tok").value.trim(), btn = $("#tokbtn");
+  if (!token) return;
+  busy(btn, "Connecting…");
+  const r = await api("/api/telegram/token", { token });
+  done(btn);
+  if (r.ok) { await refresh(); $("#tokmsg").innerHTML = `<span class="ok">✓ Connected to @${esc(r.username)}</span>`; setTimeout(() => go(3), 700); }
+  else $("#tokmsg").innerHTML = `<span class="err">${esc(r.error)}</span>`;
+}
+
+let waiting = false;
+let pairing = null;   // {code, link} while waiting
+function renderConnect() {
+  const bot = S.config.bot_username;
+  const known = S.config.owner_set && !pairing;
+  if (known) {
+    $("#view").innerHTML = `
+    <div class="card"><h2>Say hello</h2>
+      <p><span class="ok">✓ Paired with ${esc(S.config.members.map(m => m.name).join(", "))}</span>.
+         Miles only answers your family's accounts. You can add your partner after setup.</p>
+      <div class="row"><button onclick="go(4)">Next →</button>
+        <button class="secondary" onclick="startPairing()">Pair a different account</button></div>
+    </div>
+    <div class="row"><button class="secondary" onclick="go(2)">← Back</button></div>`;
+    return;
+  }
+  $("#view").innerHTML = `
+  <div class="card"><h2>Say hello</h2>
+    <p>So Miles knows it's you (and ignores everyone else), connect <b>your own phone</b>:</p>
+    <div id="pairqr"></div>
+    <p class="muted">No camera handy? Open @${esc(bot)} in Telegram on your phone and send this code:
+      <code id="paircode" style="font-size:18px;letter-spacing:2px">…</code>
+      <a id="pairlink" href="#" target="_blank" rel="noopener" style="margin-left:6px">(or open it on this computer)</a></p>
+    <p id="waitmsg" class="muted"><span class="spin"></span>Waiting for you…</p>
+  </div>
+  <div class="row"><button class="secondary" onclick="cancelPairing(); go(2)">← Back</button></div>`;
+  if (pairing) showPairing(); else startPairing();
+}
+function showPairing() {
+  $("#pairlink").href = pairing.link;
+  $("#paircode").textContent = pairing.code;
+  $("#pairqr").innerHTML = qrBlock(pairing.link, `<ol style="margin:0">
+    <li>Open your phone's <b>camera</b> and point it at this code.</li>
+    <li>Tap the link that pops up. It opens Miles in Telegram.</li>
+    <li>Press <b>Start</b> at the bottom of the chat.</li></ol>`);
+}
+async function startPairing() {
+  const r = await api("/api/telegram/pair", adding ? { name: adding.name, role: adding.role } : {});
+  if (!r.ok && adding) { adding = null; pairing = null; alert(r.error); renderHome(); return; }
+  if (!r.ok) { pairing = null; renderConnect(); $("#waitmsg") && ($("#waitmsg").innerHTML = `<span class="err">${esc(r.error)}</span>`); return; }
+  pairing = { code: r.code, link: r.link };
+  if (adding) renderAdding(); else renderConnect();
+  listen();
+}
+async function cancelPairing() { if (pairing) { pairing = null; try { await api("/api/telegram/pair_cancel", {}); } catch (e) {} } }
+async function listen() {
+  if (waiting) return;
+  waiting = true;
+  try {
+    while ((STEPS[step] === "connect" || adding) && pairing) {
+      const r = await api("/api/telegram/wait", { seconds: 45 });
+      if (r.ok && adding) {
+        const who = adding.name || r.first_name; adding = null; pairing = null; await refresh(); renderHome();
+        $("#famsg").innerHTML = `<span class="ok">✓ ${esc(who)} is in! Miles just said hi to them.</span>`; break;
+      }
+      if (r.ok) {
+        pairing = null; await refresh();
+        $("#waitmsg").innerHTML = `<span class="ok">✓ Hi ${esc(r.first_name)}! Got you.</span>`;
+        setTimeout(() => go(4), 900); break;
+      }
+      if (!r.waiting) { pairing = null; $("#waitmsg").innerHTML = `<span class="err">${esc(r.error)}</span>`; break; }
+    }
+  } finally { waiting = false; }
+}
+
+function renderYou() {
+  const c = S.config;
+  const pers = [["butler", "Butler", "Calm, capable, a dry wit"], ["friendly", "Friendly", "Warm, casual, upbeat"],
+                ["direct", "Straight to the point", "Short answers, no small talk"]];
+  $("#view").innerHTML = `
+  <div class="card"><h2>A little about your family</h2>
+    <label for="owner">Your first name</label><input id="owner" value="${esc(c.owner_name)}">
+    <label for="fam">Family name <span class="muted">(optional, e.g. "the Carters")</span></label>
+    <input id="fam" value="${esc(c.family_name)}">
+    <label>Kids & pets</label>
+    <span class="muted">So Miles knows who's who ("Leo's game", "Biscuit's vet visit"). Birthdays are optional; kids' birthdays get reminders.</span>
+    <div id="hh"></div>
+    <div class="row" style="margin-top:6px"><button class="secondary" onclick="hhAdd('kid')">+ Add a kid</button>
+      <button class="secondary" onclick="hhAdd('pet')">+ Add a pet</button></div>
+    <label for="city">Home town <span class="muted">(for weather)</span></label>
+    <input id="city" placeholder="e.g. Kennesaw, GA" value="${esc(c.location.name)}">
+    <label for="tz">Time zone <span class="muted">(so reminders arrive on time)</span></label>
+    <input id="tz" list="tzlist" value="${esc(c.timezone_confirmed ? c.timezone : browserTz())}">
+    <datalist id="tzlist">${tzOptions()}</datalist>
+    <span class="muted">Filled in from this computer. Change it only if it's wrong.</span>
+    <label>Personality</label>
+    ${pers.map(([v, n, d]) => `<button class="choice ${c.personality === v ? "sel" : ""}" data-p="${v}" onclick="pickP(this)"><b>${n}</b><span class="muted">${d}</span></button>`).join("")}
+    <label for="aname">Assistant's name</label><input id="aname" value="${esc(c.assistant_name)}">
+    <label><input type="checkbox" id="brief" style="width:auto" ${c.briefing.enabled ? "checked" : ""}> Morning briefing at
+      <input id="btime" type="time" value="${esc(c.briefing.time)}" style="width:auto;display:inline-block"></label>
+    <span class="muted">Each person gets their own: weather where they are, today's calendar, bills due soon and birthdays.</span>
+    <label for="units">Units</label>
+    <select id="units"><option value="imperial" ${c.units === "imperial" ? "selected" : ""}>°F, miles</option>
+      <option value="metric" ${c.units === "metric" ? "selected" : ""}>°C, kilometres</option></select>
+    <div class="row"><button id="youbtn" onclick="saveYou()">Next →</button><span id="youmsg"></span></div>
+  </div>
+  <div class="row"><button class="secondary" onclick="go(3)">← Back</button></div>`;
+  HH = (c.household || []).map(h => ({ ...h }));
+  if (!HH.length && !c.setup_complete) HH = [{ name: "", kind: "kid", birthday: "", details: "" }];
+  hhRender();
+}
+let HH = null;   // kids and pets being edited
+function hhRender() {
+  $("#hh").innerHTML = HH.map((h, i) => `
+    <div class="hhrow">
+      <span class="hhkind">${h.kind === "pet" ? "🐾" : "🧒"}</span>
+      <input placeholder="${h.kind === "pet" ? "Pet's name" : "Kid's first name"}" value="${esc(h.name)}" oninput="HH[${i}].name=this.value">
+      <input type="date" title="Birthday (optional)" value="${esc(h.birthday)}" oninput="HH[${i}].birthday=this.value">
+      <input placeholder="${h.kind === "pet" ? "e.g. dog, beagle" : "e.g. 2nd grade, Lincoln Elementary"}" value="${esc(h.details)}" oninput="HH[${i}].details=this.value">
+      <button class="secondary" title="Remove" onclick="HH.splice(${i},1);hhRender()">✕</button>
+    </div>`).join("");
+}
+function hhAdd(kind) { HH.push({ name: "", kind, birthday: "", details: "" }); hhRender(); }
+function browserTz() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; } }
+function tzOptions() {
+  let zones = [];
+  try { zones = Intl.supportedValuesOf("timeZone"); } catch (e) {}
+  return zones.map(z => `<option value="${esc(z)}">`).join("");
+}
+function pickP(el) { document.querySelectorAll("[data-p]").forEach(b => b.classList.remove("sel")); el.classList.add("sel"); }
+async function saveYou() {
+  const btn = $("#youbtn");
+  const p = document.querySelector("[data-p].sel");
+  busy(btn, "Saving…");
+  const r = await api("/api/profile", { household: HH.filter(h => h.name.trim()), owner_name: $("#owner").value, family_name: $("#fam").value, assistant_name: $("#aname").value,
+    city: $("#city").value, timezone: $("#tz").value.trim(), browser_tz: browserTz(), personality: p ? p.dataset.p : "friendly", units: $("#units").value,
+    briefing: { enabled: $("#brief").checked, time: $("#btime").value || "07:30" } });
+  done(btn);
+  if (!r.ok) { $("#youmsg").innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+  await refresh();
+  if (S.config.setup_complete) { step = -1; render(); } else go(STEPS.indexOf("accounts"));
+}
+
+function renderFinish() {
+  const c = S.config;
+  $("#view").innerHTML = `
+  <div class="card"><h2>Ready</h2>
+    <p>${esc(c.assistant_name)} will run quietly in the background and start by himself when the computer does.
+       Keep this computer on (and set it not to sleep) so reminders go out on time.
+       Close this page whenever you like.</p>
+    <div class="row"><button id="finbtn" onclick="finish()">Start ${esc(c.assistant_name)}</button><span id="finmsg"></span></div>
+  </div>
+  <div class="row"><button class="secondary" onclick="go(STEPS.indexOf('accounts'))">← Back</button></div>`;
+}
+async function finish() {
+  const btn = $("#finbtn");
+  busy(btn, "Starting…");
+  let r;
+  try { r = await api("/api/finish", {}); } catch (e) { r = { ok: false, error: "Couldn't reach Miles: " + e }; }
+  if (!r.ok) { done(btn); $("#finmsg").innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+  btn.innerHTML = '<span class="spin"></span>Checking Miles is up…';
+  let healthy = false;
+  for (let i = 0; i < 45; i++) {      // up to ~90 s: the installed copy starts, then connects to Telegram
+    await new Promise(res => setTimeout(res, 2000));
+    try {
+      await refresh();
+      if (S.version === r.expect_version && S.running && S.last_poll_ago !== null && S.last_poll_ago < 120) { healthy = true; break; }
+    } catch (e) { /* the new copy is still starting */ }
+  }
+  if (!healthy) { done(btn); return finishFailed(); }
+  sessionStorage.setItem("fresh", "1");
+  step = -1; render();
+}
+function finishFailed() {
+  $("#view").innerHTML = `
+  <div class="card"><h2>Miles didn't start properly</h2>
+    <p>Setup was saved, but Miles isn't answering yet. This is usually the internet connection or a security program blocking him.</p>
+    <ol><li>Check you're online.</li>
+        <li>Open the Miles app again — it picks up where you left off.</li>
+        <li>Still stuck? The log is at <code>${esc(S ? S.log_file : "Miles's logs folder")}</code>.</li></ol>
+    <div class="row"><button onclick="location.reload()">Try again</button></div></div>`;
+}
+
+// ---------------------------------------------------------------- home
+function renderHome() {
+  const c = S.config;
+  const brain = (S.choices.find(x => x.type === c.brain) || {}).name || "none";
+  const model = c.models[c.brain] ? " · " + c.models[c.brain] : "";
+  const alive = S.running && S.last_poll_ago !== null && S.last_poll_ago < 120;
+  $("#subtitle").textContent = alive ? "Running" : "Not running";
+  $("#view").innerHTML = `
+  ${sessionStorage.getItem("fresh") ? `<div class="card"><h2>🎉 All set</h2>
+    <p>Check Telegram — ${esc(c.assistant_name)} just said hello. Next: add your partner below, then try
+    <i>“Electric bill is due the 15th”</i> or <i>“Add milk to the list”</i>.</p></div>` : ""}
+  <div class="card"><div class="grid">
+    <div class="stat"><small>Status</small>${alive ? '<span class="ok">● Running</span>' : '<span class="err">● Not running</span>'}</div>
+    <div class="stat"><small>Brain</small>${esc(brain)}<span class="muted">${esc(model)}</span></div>
+    <div class="stat"><small>Telegram</small>@${esc(c.bot_username)}</div>
+    <div class="stat"><small>Remembering</small>${S.notes} notes · ${S.reminders} reminders</div>
+  </div>
+  ${S.queued ? `<p class="muted">${S.queued} message(s) waiting to send — Miles keeps retrying until Telegram takes them.</p>` : ""}
+  ${S.last_error ? `<p class="muted">Last problem: ${esc(S.last_error)}</p>` : ""}
+  <div class="row"><button onclick="testMsg(this)">Send a test message</button><span id="testmsg"></span></div></div>
+
+  ${familyCard()}
+
+  ${accountsCard()}
+
+  ${pageCard()}
+
+  ${voiceCard()}
+
+  <div class="card"><h2>Receipt photos</h2>
+    ${S.eyes ? `<p><span class="ok">✓ On</span> <span class="muted">— ${esc(S.eyes)} reads photos of receipts, school flyers and bills.</span></p>`
+      : `<p><span class="err">Off.</span> Your current brain can't look at photos. Add a free Gemini key (Change brain → Gemini → paste the key, then switch back) and Miles will use it just for photos.</p>`}
+  </div>
+
+  ${homeServerCard()}
+
+  ${photosCard()}
+
+  ${paperlessCard()}
+
+  <div class="card"><h2>Money & calendar settings</h2>
+    <label for="pdrate">Per-diem rate ($ per full day away)</label>
+    <input id="pdrate" type="number" step="0.5" value="${esc(c.per_diem.rate ?? 80)}" style="max-width:160px">
+    <span class="muted">Used for the per-diem estimate in expense summaries. Check the current IRS transportation-industry rate with your tax preparer each year. Partial days count 75%.</span>
+    <label><input type="checkbox" id="sendfiles" style="width:auto" ${c.calendar.send_files !== false ? "checked" : ""}>
+      Also send each new event as a tap-to-add calendar file in Telegram</label>
+    <span class="muted">Handy when Tailscale is off. Turn it off if you only use the live calendar feed.</span>
+    <div class="row"><button onclick="saveSettings(this)">Save</button><span id="setmsg"></span></div>
+  </div>
+
+  <div class="card suggest"><h2>Strongly suggested: see Miles's memory in Obsidian</h2>
+    <p>Everything Miles learns about your family, your people and their birthdays is kept as plain notes. <b>Obsidian</b>
+       (free) turns that folder into a searchable, linked notebook you can read and fix — it's the best way to see
+       and shape what he knows.</p>
+    <ol>
+      <li><a class="btn secondary" href="https://obsidian.md/download" target="_blank" rel="noopener">Download Obsidian ↗</a></li>
+      <li>Open it, choose <b>Open folder as vault</b>, and pick this folder:</li>
+    </ol>
+    <div class="cmd"><code>${esc(S.notes_dir)}</code><button class="secondary" onclick="copy(${esc(JSON.stringify(S.notes_dir))}, this)">Copy</button></div>
+    <div class="row"><button class="secondary" onclick="api('/api/open_notes', {})">Show the folder</button></div>
+  </div>
+
+  <div class="card"><h2>Settings</h2>
+    <div class="row">
+      <button class="secondary" onclick="go(1)">Change brain</button>
+      <button class="secondary" onclick="go(4)">Family details & personality</button>
+      <button class="secondary" onclick="go(2)">Telegram bot</button>
+    </div></div>
+
+  <div class="card"><h2>Look after Miles</h2>
+    <div class="row">
+      <a class="btn secondary" href="/api/backup">Download a backup</a>
+      <button class="secondary" onclick="showLogs()">Show log</button>
+      <button class="secondary" onclick="stopMiles()">Stop Miles</button>
+      <button class="secondary" onclick="uninstall()">Uninstall…</button>
+    </div><div id="logs"></div>
+    <p class="muted">Version ${esc(S.version)} · Files in <code>${esc(S.home)}</code></p></div>`;
+  sessionStorage.removeItem("fresh");
+}
+// ---------------------------------------------------------------- email & calendars
+function renderAccounts() {
+  const me = S.config.members[0];
+  $("#view").innerHTML = `
+  <div class="card"><h2>Connect your email and calendar <span class="muted" style="font-weight:400">(optional)</span></h2>
+    <p>Miles can read your Gmail for bills, school news, appointments and deadlines, and add them for the family.
+       He can also show your Google Calendar on the family calendar. Your partner connects theirs later from their own family page.</p>
+  </div>
+  ${accountForms(me)}
+  <div class="row"><button onclick="go(STEPS.indexOf('finish'))">Next →</button>
+    <button class="secondary" onclick="go(STEPS.indexOf('finish'))">Skip for now</button></div>
+  <div class="row"><button class="secondary" onclick="go(STEPS.indexOf('you'))">← Back</button></div>`;
+}
+function privacyNote() {
+  const gem = S.config.brain === "gemini";
+  return `<p class="muted">Miles checks for new mail every 30 minutes (skipping Promotions and Social). He only reads:
+     nothing is marked read, moved, deleted or sent. What he finds is shared with the whole family.</p>
+    ${gem ? `<p class="err" style="font-weight:400">⚠️ You're using Gemini. On Google's <b>free</b> tier, Google may use what Miles
+     sends it (including these emails) to improve its products, and people at Google may read it. To keep email private,
+     turn on billing for the Gemini key, or use Claude or OpenAI.</p>` : ""}`;
+}
+function accountForms(m) {
+  const a = (S.accounts || {})[String(m.id)] || {};
+  const id = m.id;
+  return `<div class="card"><h2>📧 ${esc(m.name)}'s Gmail</h2>
+    ${a.email ? `<p><span class="ok">✓ Connected: ${esc(a.email)}</span>${a.mail_error ? `<br><span class="err">${esc(a.mail_error)}</span>` : ""}</p>
+      <div class="row"><button class="secondary" onclick="acctRemove(${id}, 'mail')">Disconnect</button></div>` : `
+    <ol>
+      <li>Turn on 2-Step Verification for the Google account, if it isn't already:
+        <a class="btn secondary" href="https://myaccount.google.com/signinoptions/two-step-verification" target="_blank" rel="noopener">Open ↗</a></li>
+      <li>Make an app password: <a class="btn secondary" href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">App passwords ↗</a>
+        <span class="muted">Name it “Miles”, press Create, and copy the 16 letters.</span></li>
+      <li>Paste them here:</li>
+    </ol>
+    <label for="em-${id}">Gmail address</label><input id="em-${id}" type="email" placeholder="name@gmail.com" autocomplete="off">
+    <label for="pw-${id}">App password</label><input id="pw-${id}" placeholder="abcd efgh ijkl mnop" autocomplete="off">
+    <div class="row"><button onclick="acctMail(${id}, this)">Connect Gmail</button><span id="emmsg-${id}"></span></div>`}
+    ${privacyNote()}
+  </div>
+  <div class="card"><h2>📅 ${esc(m.name)}'s Google Calendar</h2>
+    ${a.calendar ? `<p><span class="ok">✓ Connected</span> <span class="muted">— shows on the family calendar.</span></p>
+      <div class="row"><button class="secondary" onclick="acctRemove(${id}, 'calendar')">Disconnect</button></div>` : `
+    <ol>
+      <li>On a computer, open <a class="btn secondary" href="https://calendar.google.com/calendar/r/settings" target="_blank" rel="noopener">Calendar settings ↗</a></li>
+      <li>On the left, under <b>Settings for my calendars</b>, click the calendar, then <b>Integrate calendar</b>.</li>
+      <li>Copy <b>Secret address in iCal format</b> and paste it here (keep it private, like a password):</li>
+    </ol>
+    <input id="cal-${id}" placeholder="https://calendar.google.com/calendar/ical/…/private-…/basic.ics" autocomplete="off">
+    <div class="row"><button onclick="acctCal(${id}, this)">Connect calendar</button><span id="calmsg-${id}"></span></div>`}
+  </div>`;
+}
+async function acctMail(id, btn) {
+  busy(btn, "Checking with Gmail…");
+  const r = await api("/api/accounts/mail", { id, email: $("#em-" + id).value, password: $("#pw-" + id).value });
+  done(btn);
+  if (!r.ok) { $("#emmsg-" + id).innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+  await refresh(); render();
+}
+async function acctCal(id, btn) {
+  busy(btn, "Reading the calendar…");
+  const r = await api("/api/accounts/calendar", { id, url: $("#cal-" + id).value });
+  done(btn);
+  if (!r.ok) { $("#calmsg-" + id).innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+  await refresh(); render();
+}
+async function acctRemove(id, kind) {
+  if (!confirm("Disconnect? Miles stops reading it. Bills and events already added stay.")) return;
+  await api("/api/accounts/" + kind, { id, remove: true }); await refresh(); render();
+}
+function accountsCard() {
+  return `<div class="card"><h2>Email & calendars</h2>
+    <p class="muted">Each person can also connect their own from their family page (send /link to Miles).</p>
+    <label><input type="checkbox" id="mailon" style="width:auto" ${S.mail_enabled ? "checked" : ""} onchange="api('/api/settings', {mail_enabled: this.checked})">
+      Read connected Gmail for bills, school news and deadlines</label>
+    ${S.config.members.map(m => `<details style="margin-top:10px"><summary><b>${esc(m.name)}</b>
+      <span class="muted">${(S.accounts[String(m.id)] || {}).email ? "· Gmail ✓" : "· Gmail —"} ${(S.accounts[String(m.id)] || {}).calendar ? "· Calendar ✓" : "· Calendar —"}</span></summary>
+      ${accountForms(m)}</details>`).join("")}
+  </div>`;
+}
+
+// ---------------------------------------------------------------- family
+let adding = null;   // {name, role} while pairing an extra family member
+const ROLE = { driver: "Driver", spouse: "Partner", other: "Family" };
+function familyCard() {
+  const ms = S.config.members;
+  return `<div class="card"><h2>Family</h2>
+    ${ms.map(m => `<div class="row" style="margin-top:6px"><b style="flex:1">${esc(m.name)}</b>
+      <span class="muted">${ROLE[m.role] || "Family"}${m.username ? " · @" + esc(m.username) : ""}</span>
+      ${ms.length > 1 ? `<button class="secondary" onclick="removeMember(${m.id})">Remove</button>` : ""}</div>`).join("")}
+    <p class="muted" style="margin-top:12px">${S.config.group_chat ? "✓ Family group chat connected." :
+      "Optional: make a Telegram group with your family, add @" + esc(S.config.bot_username) + " to it and send /familychat there."}</p>
+    <h3 style="font-size:16px;margin:16px 0 4px">Add someone</h3>
+    <p class="muted">They'll need Telegram on their phone. Fill this in, then they tap the link on <b>their</b> phone.</p>
+    <div class="grid"><input id="addname" placeholder="Their first name, e.g. Jordan">
+      <select id="addrole"><option value="spouse">Partner</option><option value="driver">Driver</option><option value="other">Other family</option></select></div>
+    <div class="row"><button onclick="startAdd()">Add to Miles</button><span id="famsg"></span></div>
+  </div>`;
+}
+function startAdd() {
+  const name = $("#addname").value.trim();
+  if (!name) { $("#famsg").innerHTML = '<span class="err">Type their name first.</span>'; return; }
+  adding = { name, role: $("#addrole").value };
+  startPairing();
+}
+function renderAdding() {
+  $("#view").innerHTML = `<div class="card"><h2>Add ${esc(adding.name)}</h2>
+    ${qrBlock(pairing.link, `<p style="margin:0"><b>${esc(adding.name)}</b>: open your phone's camera, point it at this code,
+      tap the link, then press <b>Start</b> in Telegram.</p>`)}
+    <p class="muted">Not here right now? Text ${esc(adding.name)} this link instead:</p>
+    <div class="cmd"><code>${esc(pairing.link)}</code><button class="secondary" onclick="copy(${esc(JSON.stringify(pairing.link))}, this)">Copy</button></div>
+    <p class="muted">Or they can open @${esc(S.config.bot_username)} and send this code: <code style="font-size:18px;letter-spacing:2px">${esc(pairing.code)}</code></p>
+    <p id="waitmsg" class="muted"><span class="spin"></span>Waiting for ${esc(adding.name)}… (Miles pauses chat while this page waits, up to 3 minutes.)</p>
+    <div class="row"><button class="secondary" onclick="cancelAdd()">Cancel</button></div></div>`;
+}
+async function cancelAdd() { adding = null; await cancelPairing(); await refresh(); renderHome(); }
+async function removeMember(id) {
+  const m = S.config.members.find(x => x.id === id);
+  if (!confirm(`Remove ${m.name}? Miles will stop answering them. Shared calendar, bills and lists stay.`)) return;
+  const r = await api("/api/member/remove", { id });
+  if (!r.ok) alert(r.error);
+  await refresh(); renderHome();
+}
+function pageCard() {
+  if (!S.tailscale_ip) return `<div class="card"><h2>Family page & phone calendar</h2>
+    <p><span class="err">Tailscale isn't running on this computer.</span> The family page (bills, calendar, lists) and the
+       live phone calendar work over Tailscale, a free private network for your devices.</p>
+    <ol><li><a class="btn secondary" href="https://tailscale.com/download" target="_blank" rel="noopener">Install Tailscale ↗</a> on this computer and sign in.</li>
+        <li>Install the Tailscale app on each phone and sign in with the <b>same account</b>.</li>
+        <li>Come back here; Miles finds it within a minute.</li></ol></div>`;
+  const links = Object.entries(S.page_links || {});
+  return `<div class="card"><h2>Family page & phone calendar</h2>
+    <p><span class="ok">✓ On</span> <span class="muted">at ${esc(S.page_url || S.tailscale_ip)} — only devices on your Tailscale can open it.</span></p>
+    <p class="muted">On Windows, if a box asks whether to let Miles use networks, click <b>Allow</b>; otherwise phones can't reach the page.</p>
+    <p>Each person has their own private link. The easiest way: they send <b>/link</b> to Miles in Telegram, which also
+       explains how to add the calendar on Android (ICSx⁵ app).</p>
+    ${links.map(([n, u]) => `<div style="margin-top:12px">${qrBlock(u, `<b>${esc(n)}'s family page</b><br>
+       <span class="muted">With Tailscale on, scan with ${esc(n)}'s phone camera, then use the browser's menu → <b>Add to Home screen</b>.</span>
+       <div class="cmd" style="margin-top:6px"><code>${esc(u)}</code><button class="secondary" onclick="copy(${esc(JSON.stringify(u))}, this)">Copy</button></div>`, true)}</div>`).join("")}
+  </div>`;
+}
+async function saveSettings(btn) {
+  busy(btn, "Saving…");
+  const r = await api("/api/settings", { per_diem_rate: $("#pdrate").value, send_files: $("#sendfiles").checked });
+  done(btn);
+  $("#setmsg").innerHTML = r.ok ? '<span class="ok">✓ Saved</span>' : `<span class="err">${esc(r.error)}</span>`;
+}
+
+function homeServerCard() {
+  const h = S.homeserver || {};
+  if (!h.linux) return "";
+  const job = n => (h.jobs || {})[n];
+  const running = ["immich", "paperless", "update"].some(n => (job(n) || {}).state === "running");
+  const logOf = n => job(n) ? `<details ${job(n).state === "running" ? "open" : ""}><summary class="${job(n).state === "failed" ? "err" : "muted"}">${job(n).state === "running" ? '<span class="spin"></span>Working…' : job(n).state === "failed" ? "It didn't finish — see why" : "Done — details"}</summary><pre>${esc(job(n).log.join("\n"))}</pre></details>` : "";
+  const svc = (n, title, what) => `<div class="stat" style="margin-top:10px"><small>${title}</small>
+      ${h[n] ? `<span class="ok">✓ Installed</span>` : `<span class="muted">Not installed</span>`} <span class="muted">— ${what}</span>
+      ${!h[n] ? `<div class="row"><button ${!h.docker || running ? "disabled" : ""} onclick="hsInstall('${n}', this)">Install ${title}</button></div>` : ""}
+      ${(h.admin || {})[n] ? `<p style="margin:8px 0 0">Web: <code>${esc(h.admin[n].url)}</code><br>Login: <code>${esc(h.admin[n].email || h.admin[n].username)}</code>
+        · Password: <code class="pw" data-pw="${esc(h.admin[n].password)}">••••••••</code> <button class="secondary" style="padding:3px 10px" onclick="const c=this.previousElementSibling;c.textContent=c.textContent.startsWith('•')?c.dataset.pw:'••••••••'">Show</button></p>` : ""}
+      ${logOf(n)}</div>`;
+  return `<div class="card"><h2>Home server: Immich & Paperless <span class="muted" style="font-weight:400">(optional)</span></h2>
+    <p>Miles can install your own photo library (Immich) and document archive (Paperless-ngx) on this server, make the admin logins,
+       and connect himself. Write the logins down somewhere safe.</p>
+    <p>${h.docker ? '<span class="ok">✓ Docker is ready.</span>' : `<span class="err">${esc(h.docker_note)}</span>`}
+       <span class="muted">· ${h.memory_gb ?? "?"} GB memory · ${h.free_gb ?? "?"} GB free</span></p>
+    ${h.memory_gb && h.memory_gb < 12 ? `<p class="muted">With ${h.memory_gb} GB of memory, Immich's face recognition and smart search stay off (they need about 6 GB on their own). Everything else works.</p>` : ""}
+    <label for="hsdir">Where to keep photos and documents</label>
+    <div class="cmd"><code>${esc(h.data_dir)}</code>${h.immich || h.paperless ? "" : `<button class="secondary" onclick="hsFolder()">Change</button>`}</div>
+    <p class="muted">A big second drive is a good home for these. It can't be moved after something is installed.</p>
+    ${svc("immich", "Immich", "family photos, the slideshow's favorites")}
+    ${svc("paperless", "Paperless", "receipts, forms, bills and statements")}
+    ${h.immich || h.paperless ? `<div class="row"><button class="secondary" ${running || !h.docker ? "disabled" : ""} onclick="hsInstall('update', this)">Update both</button></div>${logOf("update")}` : ""}
+  </div>`;
+}
+async function hsInstall(what, btn) {
+  busy(btn, "Starting…");
+  const r = await api("/api/homeserver/install", { what });
+  if (!r.ok) { done(btn); alert(r.error); return; }
+  await refresh(); renderHome(); hsPoll();
+}
+function hsPoll() {
+  setTimeout(async () => {
+    await refresh(); if (!document.querySelector("input:focus")) renderHome();
+    const jobs = (S.homeserver || {}).jobs || {};
+    if (Object.values(jobs).some(j => j.state === "running")) hsPoll();
+  }, 4000);
+}
+async function hsFolder() {
+  const p = prompt("Full path of the folder for photos and documents (for example /mnt/bigdrive/miles):", (S.homeserver || {}).data_dir || "");
+  if (!p) return;
+  const r = await api("/api/homeserver/folder", { path: p });
+  if (!r.ok) { alert(r.error); return; }
+  await refresh(); renderHome();
+}
+
+function paperlessCard() {
+  const form = `<ol>
+      <li>Paperless-ngx runs on this computer next to Miles. Not installed yet? <a class="btn secondary" href="https://docs.paperless-ngx.com/setup/" target="_blank" rel="noopener">Paperless install guide ↗</a></li>
+      <li>In Paperless: your name (top right) → <b>My Profile</b> → <b>API Auth Token</b> → generate, then copy it.</li>
+      <li>Paste it here:</li></ol>
+    <label for="plurl">Paperless address</label><input id="plurl" placeholder="http://localhost:8000" value="${esc(S.paperless || "http://localhost:8000")}">
+    <label for="pltok">API token</label><input id="pltok" placeholder="Paste the token" autocomplete="off">
+    <div class="row"><button id="plbtn" onclick="savePaperless()">Connect Paperless</button><span id="plmsg"></span></div>`;
+  return `<div class="card"><h2>Documents (Paperless-ngx) <span class="muted" style="font-weight:400">(optional)</span></h2>
+    <p>Miles files papers in your Paperless archive: receipt photos (tagged with the expense type), photos of school forms,
+       bills and letters, and bill or statement PDFs from email. Ask him “where's the truck insurance card?” and he sends it.
+       Miles keeps his own copy of receipts too, and never deletes anything in Paperless.</p>
+    ${S.paperless ? `<p><span class="ok">✓ Connected to ${esc(S.paperless)}</span>
+        ${S.paperless_waiting ? `<br><span class="muted">${S.paperless_waiting} document(s) waiting to be filed — Miles keeps trying.</span>` : ""}
+        ${S.paperless_error ? `<br><span class="err">${esc(S.paperless_error)}</span>` : ""}</p>
+      <div class="row"><button class="secondary" onclick="dropPaperless()">Disconnect</button></div>` : form}
+  </div>`;
+}
+async function savePaperless() {
+  const btn = $("#plbtn"); busy(btn, "Checking with Paperless…");
+  const r = await api("/api/paperless", { url: $("#plurl").value, token: $("#pltok").value });
+  done(btn);
+  if (!r.ok) { $("#plmsg").innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+  await refresh(); renderHome();
+}
+async function dropPaperless() { if (!confirm("Disconnect Paperless? Miles stops filing documents there. Nothing in Paperless is touched.")) return; await api("/api/paperless", { remove: true }); await refresh(); renderHome(); }
+
+function photosCard() {
+  const ss = S.config.screensaver || {};
+  const form = `<ol>
+      <li>Immich runs on this computer next to Miles. Not installed yet? <a class="btn secondary" href="https://immich.app/docs/install/requirements" target="_blank" rel="noopener">Immich install guide ↗</a></li>
+      <li>In Immich: your profile picture → <b>Account Settings → API Keys → New API Key</b>. Name it “Miles”, give it only <b>asset.read</b> and <b>asset.view</b>, and copy the key.</li>
+      <li>Paste it here:</li></ol>
+    <label for="imurl">Immich address</label><input id="imurl" placeholder="http://localhost:2283" value="${esc(S.immich || "http://localhost:2283")}">
+    <label for="imkey">API key</label><input id="imkey" placeholder="Paste the key" autocomplete="off">
+    <div class="row"><button id="imbtn" onclick="saveImmich()">Connect Immich</button><span id="immsg"></span></div>`;
+  return `<div class="card"><h2>Photos (Immich) <span class="muted" style="font-weight:400">(optional)</span></h2>
+    <p>After a few minutes with no one touching the family page, it turns into a slideshow of the photos you've marked as
+       <b>favorites</b> (♥) in Immich, with the time and what's next on the calendar. Any tap brings the dashboard back.</p>
+    ${S.immich ? `<p><span class="ok">✓ Connected to ${esc(S.immich)}</span></p>
+      <label for="ssmin">Start the slideshow after</label>
+      <select id="ssmin" style="max-width:220px">${[1, 2, 3, 5, 10, 15, 30].map(m => `<option value="${m}" ${(ss.minutes || 3) === m ? "selected" : ""}>${m} minute${m > 1 ? "s" : ""}</option>`).join("")}</select>
+      <label><input type="checkbox" id="sson" style="width:auto" ${ss.enabled !== false ? "checked" : ""}> Slideshow on</label>
+      <div class="row"><button onclick="saveSlideshow(this)">Save</button><button class="secondary" onclick="dropImmich()">Disconnect</button><span id="ssmsg"></span></div>` : form}
+  </div>`;
+}
+async function saveImmich() {
+  const btn = $("#imbtn"); busy(btn, "Checking with Immich…");
+  const r = await api("/api/photos", { url: $("#imurl").value, key: $("#imkey").value });
+  done(btn);
+  if (!r.ok) { $("#immsg").innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+  await refresh(); renderHome();
+  if (!r.favorites) alert("Connected. You don't have any favorites yet: tap ♥ on photos in Immich and they'll show up in the slideshow.");
+}
+async function saveSlideshow(btn) {
+  busy(btn, "Saving…");
+  const r = await api("/api/settings", { screensaver_minutes: $("#ssmin").value, screensaver_on: $("#sson").checked });
+  done(btn); $("#ssmsg").innerHTML = r.ok ? '<span class="ok">✓ Saved</span>' : `<span class="err">${esc(r.error)}</span>`;
+}
+async function dropImmich() { if (!confirm("Disconnect Immich? The slideshow stops. Your photos aren't touched.")) return; await api("/api/photos", { remove: true }); await refresh(); renderHome(); }
+
+function voiceCard() {
+  const form = `<ol><li><a class="btn secondary" href="https://console.groq.com/keys" target="_blank" rel="noopener">Get a free Groq key ↗</a>
+        <span class="muted">Sign up, click <b>Create API Key</b>, copy it.</span></li><li>Paste it here:</li></ol>
+    <input id="groq" placeholder="Paste your Groq key" autocomplete="off">
+    <div class="row"><button id="groqbtn" onclick="saveGroq()">${S.voice ? "Use Groq" : "Turn on voice notes"}</button><span id="groqmsg"></span></div>`;
+  if (S.voice) return `<div class="card"><h2>Voice notes</h2><p><span class="ok">✓ On</span>
+    <span class="muted">— ${esc(S.voice)} turns your voice notes into text.</span></p>
+    ${S.has_groq ? "" : `<details><summary class="muted">Use Groq instead (free, very fast)</summary>${form}</details>`}</div>`;
+  return `<div class="card"><h2>Voice notes <span class="muted" style="font-weight:400">(optional)</span></h2>
+    <p>To send Miles voice notes, add a free <b>Groq</b> key — it turns speech into text and works with any brain.</p>${form}</div>`;
+}
+async function saveGroq() {
+  const key = $("#groq").value.trim(), btn = $("#groqbtn");
+  if (!key) return;
+  busy(btn, "Checking…");
+  const r = await api("/api/voice/key", { key });
+  done(btn);
+  if (r.ok) { await refresh(); renderHome(); } else $("#groqmsg").innerHTML = `<span class="err">${esc(r.error)}</span>`;
+}
+async function testMsg(btn) {
+  busy(btn, "Sending…");
+  const r = await api("/api/test", {});
+  done(btn);
+  $("#testmsg").innerHTML = r.ok ? '<span class="ok">✓ Sent — check Telegram</span>' : `<span class="err">${esc(r.error)}</span>`;
+}
+async function showLogs() { const r = await api("/api/logs"); $("#logs").innerHTML = `<pre>${esc(r.lines.join("\n"))}</pre>`; }
+async function stopMiles() {
+  if (!confirm("Stop Miles? He'll start again next time the computer starts, or when you open the Miles app.")) return;
+  await api("/api/stop", {}); document.body.innerHTML = "<main><h2>Miles is stopped.</h2><p>Open the Miles app to start him again.</p></main>";
+}
+async function uninstall() {
+  if (!confirm("Uninstall Miles? He'll stop and won't start with the computer any more.")) return;
+  const r = await api("/api/uninstall", {});
+  document.body.innerHTML = `<main><h2>Miles is uninstalled.</h2><p>His notes and settings are still in<br><code>${esc(r.home)}</code><br>
+    Delete that folder to remove everything (save the notes first if you want them).</p></main>`;
+}
+
+(async () => {
+  await refresh();
+  step = S.config.setup_complete ? -1 : 0;
+  render();
+  if (step < 0) setInterval(async () => { if (step < 0 && !adding && !document.querySelector("details[open]") && !document.querySelector("#logs pre") && !(document.activeElement && document.activeElement.tagName === "INPUT")) { await refresh(); renderHome(); } }, 15000);
+})();
+</script>
+</body>
+</html>
