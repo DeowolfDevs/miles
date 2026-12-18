@@ -49,8 +49,19 @@ rm -f "$TMP"
 
 say "Starting Miles for $USER_NAME (and at every boot)…"
 loginctl enable-linger "$USER_NAME"
-# restart this user's service manager so it picks up Docker access
-systemctl restart "user@$USER_ID.service" 2>/dev/null || systemctl start "user@$USER_ID.service"
+# Miles's background service needs Docker access (only for the optional photo/document apps). Restarting the
+# user's service manager gives it that now, but on a computer with a desktop it also ends the desktop session,
+# so only do it when nobody is logged in at a screen. Otherwise Docker access arrives at the next login/reboot.
+GRAPHICAL=""
+for s in $(loginctl list-sessions --no-legend 2>/dev/null | awk -v u="$USER_NAME" '$3 == u {print $1}'); do
+  case "$(loginctl show-session "$s" -p Type --value 2>/dev/null)" in x11|wayland|mir) GRAPHICAL=1 ;; esac
+done
+if [ -z "$GRAPHICAL" ]; then
+  systemctl restart "user@$USER_ID.service" 2>/dev/null || systemctl start "user@$USER_ID.service"
+else
+  systemctl start "user@$USER_ID.service" 2>/dev/null || true
+  NEED_RELOGIN=1
+fi
 for _ in $(seq 1 20); do [ -S "/run/user/$USER_ID/bus" ] && break; sleep 1; done
 as_user "$BIN_DIR/miles" service-install
 
@@ -66,3 +77,8 @@ echo "  Or open this link on any device on your Tailscale:"
 echo "  $LINK"
 echo
 echo "  Keep it private: it opens Miles's settings. Lost it? Run:  $BIN_DIR/miles setup-link"
+if [ -n "${NEED_RELOGIN:-}" ]; then
+  echo
+  echo "  Note: log out and back in (or restart) sometime before installing the optional photo and document apps,"
+  echo "  so Miles can use Docker. Everything else works now."
+fi
