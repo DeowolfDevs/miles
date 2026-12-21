@@ -25,6 +25,10 @@ class Brain:
         """One question, no tools and no history: used to read emails safely (they can't trigger actions)."""
         raise BrainError(f"{self.label} can't do that.")
 
+    def write(self, prompt):
+        """Plain prose for one prompt: no tools, no history, no JSON. Used by story mode."""
+        return self.ask(prompt)
+
     def task(self, instruction):
         """Do a scheduled task with no chat history."""
         return self.reply([], f"(Scheduled task — do this now and reply with the result) {instruction}")

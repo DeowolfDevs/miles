@@ -108,6 +108,25 @@ CREATE TABLE IF NOT EXISTS expenses (
     receipt TEXT NOT NULL DEFAULT '',        -- file name under receipts/
     created REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS stories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner INTEGER NOT NULL,      -- Telegram id of the family member playing it
+    title TEXT NOT NULL,
+    premise TEXT NOT NULL,
+    sheet TEXT NOT NULL DEFAULT '',          -- characters, stats, items, quests: kept current by the narrator
+    summary TEXT NOT NULL DEFAULT '',        -- the story so far, older turns folded in
+    summarized_upto INTEGER NOT NULL DEFAULT 0,   -- last story_turns id that's in the summary
+    created REAL NOT NULL,
+    updated REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS story_turns (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    story INTEGER NOT NULL,
+    ts REAL NOT NULL,
+    role TEXT NOT NULL,          -- user | assistant
+    text TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS story_turns_story ON story_turns (story, id);
 CREATE TABLE IF NOT EXISTS per_diem (
     day TEXT NOT NULL,
     who TEXT NOT NULL,

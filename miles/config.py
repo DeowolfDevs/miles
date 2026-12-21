@@ -31,6 +31,7 @@ DEFAULTS = {
     "per_diem": {"rate": 80.0, "partial_pct": 75},   # check the IRS rate each year
     "mail": {"enabled": True, "every_minutes": 30},
     "screensaver": {"enabled": True, "minutes": 3},   # favorite Immich photos after this long with no taps   # read connected Gmail for bills and family news
+    "story_rating": "teen",           # story mode content: family | teen | mature
     "control_port": 47825,
     "page_port": 47826,               # the family page, on the Tailscale address only
     "setup_complete": False,

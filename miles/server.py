@@ -111,6 +111,7 @@ def _safe_config(cfg):
                     for m in family.members()],
         "owner_set": bool(family.members()), "bot_username": cfg["telegram"].get("bot_username", ""),
         "group_chat": bool(cfg["telegram"].get("group_chat")), "per_diem": cfg.get("per_diem", {}),
+        "story_rating": cfg.get("story_rating", "teen"),
         "bills": cfg.get("bills", {}), "calendar": cfg.get("calendar", {}),
         "keys": {k: config.masked(s.get(k, "")) for k in config.SECRET_KEYS if k != "control_key"},
         "setup_complete": cfg.get("setup_complete", False),
@@ -422,6 +423,10 @@ def route(app, path, b):
             changes["mail"] = {"enabled": bool(b["mail_enabled"])}
         if b.get("send_files") is not None:
             changes["calendar"] = {"send_files": bool(b["send_files"])}
+        if b.get("story_rating") is not None:
+            if b["story_rating"] not in ("family", "teen", "mature"):
+                return {"ok": False, "error": "Pick a story rating from the list."}
+            changes["story_rating"] = b["story_rating"]
         if b.get("bill_time"):
             t = str(b["bill_time"])
             changes["bills"] = {"time": t if len(t) == 5 and t[2] == ":" else "08:00"}

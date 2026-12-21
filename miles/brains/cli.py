@@ -147,6 +147,9 @@ class GeminiCli(Brain):
         (d / "settings.json").write_text(json.dumps(settings, indent=2), encoding="utf-8")
         return ws
 
+    def write(self, prompt):
+        return self.reply([], prompt)
+
     def reply(self, history, text):
         if not self.bin:
             raise BrainError("Gemini CLI isn't installed. Open Miles's settings page to set it up.")

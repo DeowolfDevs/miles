@@ -62,6 +62,11 @@ class OpenAiApi(Brain):
                                              "messages": [{"role": "user", "content": prompt}]})
         return (r["choices"][0]["message"].get("content") or "").strip()
 
+    def write(self, prompt):
+        r = self._post("/chat/completions", {"model": self.model, "messages": [{"role": "user", "content": prompt}]},
+                       timeout=180)
+        return (r["choices"][0]["message"].get("content") or "").strip()
+
     def see(self, image_bytes, mime, prompt):
         import base64
         url = f"data:{mime};base64,{base64.b64encode(image_bytes).decode()}"

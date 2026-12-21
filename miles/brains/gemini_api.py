@@ -78,6 +78,12 @@ class GeminiApi(Brain):
         return "".join(p.get("text", "") for p in cand.get("content", {}).get("parts", [])
                        if not p.get("thought")).strip()
 
+    def write(self, prompt):
+        r = self._call({"contents": [{"role": "user", "parts": [{"text": prompt}]}]})
+        cand = (r.get("candidates") or [{}])[0]
+        return "".join(p.get("text", "") for p in cand.get("content", {}).get("parts", [])
+                       if not p.get("thought")).strip()
+
     def see(self, image_bytes, mime, prompt):
         import base64
         body = {"contents": [{"role": "user", "parts": [

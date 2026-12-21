@@ -465,13 +465,20 @@ function renderHome() {
 
   ${paperlessCard()}
 
-  <div class="card"><h2>Money & calendar settings</h2>
+  <div class="card"><h2>Money, calendar & story settings</h2>
     <label for="pdrate">Per-diem rate ($ per full day away)</label>
     <input id="pdrate" type="number" step="0.5" value="${esc(c.per_diem.rate ?? 80)}" style="max-width:160px">
     <span class="muted">Used for the per-diem estimate in expense summaries. Check the current IRS transportation-industry rate with your tax preparer each year. Partial days count 75%.</span>
     <label><input type="checkbox" id="sendfiles" style="width:auto" ${c.calendar.send_files !== false ? "checked" : ""}>
       Also send each new event as a tap-to-add calendar file in Telegram</label>
     <span class="muted">Handy when Tailscale is off. Turn it off if you only use the live calendar feed.</span>
+    <label for="storyrating">Stories (/newstory in Telegram): what the narrator may include</label>
+    <select id="storyrating" style="max-width:360px">
+      ${[["family", "All ages: adventure and peril, nothing scary or rude"], ["teen", "Teen (PG-13): real danger, mild language"],
+         ["mature", "Adults: violence, horror and strong language"]].map(([v, t]) =>
+        `<option value="${v}" ${(c.story_rating || "teen") === v ? "selected" : ""}>${t}</option>`).join("")}
+    </select>
+    <span class="muted">Applies to everyone's stories. Sexual content is always left out.</span>
     <div class="row"><button onclick="saveSettings(this)">Save</button><span id="setmsg"></span></div>
   </div>
 
@@ -646,7 +653,8 @@ function pageCard() {
 }
 async function saveSettings(btn) {
   busy(btn, "Saving…");
-  const r = await api("/api/settings", { per_diem_rate: $("#pdrate").value, send_files: $("#sendfiles").checked });
+  const r = await api("/api/settings", { per_diem_rate: $("#pdrate").value, send_files: $("#sendfiles").checked,
+                                      story_rating: $("#storyrating").value });
   done(btn);
   $("#setmsg").innerHTML = r.ok ? '<span class="ok">✓ Saved</span>' : `<span class="err">${esc(r.error)}</span>`;
 }

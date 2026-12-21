@@ -160,7 +160,7 @@ Just write, or send a voice note. Driving? Use voice notes, and only when it's s
 | "Tell Jordan I'll be home Friday around 6" | Passed on to Jordan |
 | 📷 a school flyer | Miles reads it and offers to add the events and reminders |
 
-Commands: `/today` `/week` `/bills` `/lists` `/expenses` `/reminders` `/dates` `/link` `/status`
+Commands: `/today` `/week` `/bills` `/lists` `/expenses` `/reminders` `/dates` `/story` `/link` `/status`
 `/forget` (clears your chat history, keeps everything else) `/help`
 
 Every morning (if you left it on) each of you gets your own briefing: weather where you are,
@@ -179,6 +179,42 @@ call ahead about parking.
 
 Miles only answers the people paired on the settings page. Anyone else who finds the bot gets
 one polite "private assistant" reply and is then ignored.
+
+### Stories and text games
+
+Miles is also a narrator for interactive stories and text adventures: fantasy quests, mysteries,
+space opera, survival, a cozy farm sim, anything. Send `/newstory` with a line about it:
+
+```
+/newstory A heist in a floating city. I play a nervous rookie thief.
+```
+
+Then just write (or send voice notes) to play. Miles plays everyone else and the world.
+
+- **As long as you like.** Every turn is kept. Older turns are folded into a running "story so far",
+  and a sheet tracks your character, stats, items, places, people and open quests. Turn 2,000 still
+  remembers turn 1, and each turn costs the brain about the same however long the story gets.
+- **Real dice.** When an outcome is uncertain, Miles rolls real dice and says which roll decided it.
+- **Each person has their own stories.** Jordan isn't pulled into yours, and story turns stay out of
+  Miles's normal chat memory. Stories are played in private chats, not the family group.
+- **Talk out of character** in brackets or starting with "OOC", e.g. `(OOC: make it scarier)`.
+  Say "choices" in the premise if you'd like numbered options each turn.
+
+| Command | What it does |
+|---|---|
+| `/newstory` | Start a story (Miles asks what kind if you don't say) |
+| `/story` | Your stories; `/story 2` continues number 2, `/story delete 2` deletes it |
+| `/done` | Pause the story and talk to Miles normally again |
+| `/retry` | Rewrite Miles's last reply, with fresh dice |
+| `/undo` | Take back your last move |
+| `/sheet` · `/recap` | Your character and the world · the story so far |
+
+What the narrator may include (all ages, teen or adult) is a setting on the settings page. Sexual
+content is always left out.
+
+**How many turns you get** depends on the brain, not on Miles: free Gemini has daily limits (they
+reset each day), a Claude subscription has its usage windows, and API keys have no cap but each
+turn costs a little (check your provider's prices; smaller models cost much less).
 
 ---
 
